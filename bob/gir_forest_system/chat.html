@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GirGuard AI — Chat</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #0a0f1e;
+  --surf:    #111827;
+  --surf2:   #1a2235;
+  --surf3:   #1e2d48;
+  --border:  #1e3a5f;
+  --text:    #e2e8f0;
+  --muted:   #94a3b8;
+  --green:   #10b981;
+  --yellow:  #f59e0b;
+  --orange:  #f97316;
+  --red:     #ef4444;
+  --blue:    #3b82f6;
+  --accent:  #06b6d4;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── HEADER ── */
+.hdr {
+  background: linear-gradient(135deg, #0d1b3e, #1a2f5e);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  flex-shrink: 0;
+}
+.hdr-left  { display: flex; align-items: center; gap: 12px; }
+.hdr-logo  {
+  width: 38px; height: 38px;
+  background: var(--accent);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+.hdr-title { font-size: 16px; font-weight: 700; color: #fff; line-height: 1.2; }
+.hdr-sub   { font-size: 11px; color: var(--muted); }
+.hdr-right { display: flex; align-items: center; gap: 10px; }
+.ibm-badge {
+  background: #0f62fe;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 4px;
+}
+.online-pill {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(16,185,129,.12);
+  border: 1px solid rgba(16,185,129,.3);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 11px;
+  color: var(--green);
+}
+.pdot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pdot 2s infinite;
+}
+@keyframes pdot { 0%,100%{opacity:1} 50%{opacity:.25} }
+
+/* ── BODY LAYOUT ── */
+.layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: calc(100vh - 58px);
+}
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: 210px;
+  background: var(--surf);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+.sb-section {
+  padding: 10px 14px 3px;
+  font-size: 10px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 6px;
+}
+.sb-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  transition: all .15s;
+}
+.sb-item:hover { background: var(--surf2); color: var(--text); }
+.sb-item.act   { background: var(--surf2); border-left-color: var(--accent); color: var(--text); }
+
+.sb-footer { padding: 12px 14px; border-top: 1px solid var(--border); margin-top: auto; }
+.sb-footer-title { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+.qa-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  background: var(--surf2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 11px;
+  padding: 7px 10px;
+  cursor: pointer;
+  margin-bottom: 5px;
+  transition: all .15s;
+  text-align: left;
+}
+.qa-btn:hover { background: var(--surf3); border-color: var(--accent); }
+
+/* ── CHAT COLUMN ── */
+.chat-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ── MESSAGES ── */
+#msgs {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 0 16px;
+  scroll-behavior: smooth;
+}
+#msgs::-webkit-scrollbar { width: 5px; }
+#msgs::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* Welcome */
+.welcome {
+  max-width: 600px;
+  margin: 30px auto 0;
+  text-align: center;
+  padding: 0 24px;
+}
+.wlc-icon { font-size: 54px; margin-bottom: 16px; }
+.welcome h2 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+.welcome p  { color: var(--muted); font-size: 13px; margin-bottom: 26px; line-height: 1.7; }
+.card-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  text-align: left;
+}
+.wcard {
+  background: var(--surf);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.wcard:hover { border-color: var(--accent); background: var(--surf2); }
+.wcard .wi  { font-size: 20px; margin-bottom: 6px; }
+.wcard .wt  { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+.wcard .ws  { font-size: 11px; color: var(--muted); }
+
+/* Message rows */
+.row {
+  display: flex;
+  padding: 4px 24px;
+  gap: 10px;
+  max-width: 880px;
+  margin: 0 auto;
+  width: 100%;
+  animation: fadeup .2s ease-out;
+}
+@keyframes fadeup { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+.row.user { flex-direction: row-reverse; }
+
+.av {
+  width: 32px; height: 32px;
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.av.ai   { background: rgba(6,182,212,.12); border: 1px solid rgba(6,182,212,.25); }
+.av.usr  { background: rgba(59,130,246,.12); border: 1px solid rgba(59,130,246,.25); }
+
+.bbl {
+  max-width: 75%;
+  padding: 11px 14px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.bbl.ai  { background: var(--surf); border: 1px solid var(--border); border-top-left-radius: 4px; }
+.bbl.usr { background: #1e3a5f;   border: 1px solid #2a4d7a; border-top-right-radius: 4px; }
+
+.ts-line {
+  font-size: 10px;
+  color: var(--muted);
+  padding: 1px 24px 4px;
+  max-width: 880px;
+  margin: 0 auto;
+  width: 100%;
+}
+.ts-line.user { text-align: right; }
+
+/* Inner bubble styles */
+.lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--accent); margin-bottom: 8px; }
+.hdiv { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+
+.igrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.icell { background: var(--surf2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+.ik { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+.iv { font-size: 13px; font-weight: 600; }
+
+.sev { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.sc { background: rgba(239,68,68,.18);  color: var(--red);    border: 1px solid rgba(239,68,68,.5); }
+.sh { background: rgba(249,115,22,.18); color: var(--orange); border: 1px solid rgba(249,115,22,.5); }
+.sm { background: rgba(245,158,11,.18); color: var(--yellow); border: 1px solid rgba(245,158,11,.5); }
+.sl { background: rgba(16,185,129,.18); color: var(--green);  border: 1px solid rgba(16,185,129,.5); }
+
+.rrow { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.rname { font-size: 12px; width: 110px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rbar  { flex: 1; height: 5px; background: var(--surf3); border-radius: 3px; overflow: hidden; }
+.rfill { height: 100%; border-radius: 3px; }
+.rnum  { font-size: 11px; color: var(--muted); width: 26px; text-align: right; }
+
+.apill {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--surf2); border: 1px solid var(--border);
+  border-radius: 7px; padding: 8px 11px; margin-top: 6px; font-size: 12px;
+}
+.apill .av-r { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+
+.sop { margin-top: 4px; }
+.sop-row { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px solid rgba(30,58,95,.3); font-size: 12px; align-items: flex-start; }
+.sop-n { min-width: 20px; height: 20px; background: var(--accent); color: var(--bg); border-radius: 50%; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+
+.crow { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(30,58,95,.3); font-size: 12px; }
+.crow:last-child { border: none; font-weight: 700; color: var(--green); }
+
+.gbox { background: rgba(6,182,212,.07); border: 1px solid rgba(6,182,212,.2); border-radius: 7px; padding: 10px 12px; font-size: 12px; line-height: 1.7; margin-top: 2px; }
+
+/* Typing */
+.tdots { display: flex; gap: 5px; align-items: center; padding: 4px 0; }
+.tdots span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: td 1.2s infinite; }
+.tdots span:nth-child(2) { animation-delay: .2s; }
+.tdots span:nth-child(3) { animation-delay: .4s; }
+@keyframes td { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+
+/* ── CHIPS ── */
+.chips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
+.chip {
+  background: var(--surf2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.chip:hover { border-color: var(--accent); color: var(--text); background: var(--surf3); }
+
+/* ── INPUT BAR ── */
+.ibar {
+  border-top: 1px solid var(--border);
+  background: var(--surf);
+  padding: 14px 24px;
+  flex-shrink: 0;
+}
+.iwrap { max-width: 880px; margin: 0 auto; }
+.irow {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  background: var(--surf2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 14px;
+  transition: border-color .2s;
+}
+.irow:focus-within { border-color: var(--accent); }
+#ci {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: 14px;
+  font-family: inherit;
+  resize: none;
+  max-height: 130px;
+  line-height: 1.5;
+}
+#ci::placeholder { color: var(--muted); }
+.sbtn {
+  width: 36px; height: 36px;
+  border-radius: 9px;
+  background: var(--accent);
+  border: none;
+  color: #0a0f1e;
+  cursor: pointer;
+  font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: background .15s;
+}
+.sbtn:hover   { background: #0891b2; }
+.sbtn:disabled { background: var(--surf3); color: var(--muted); cursor: default; }
+.hint { font-size: 11px; color: var(--muted); margin-top: 8px; text-align: center; }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+@media (max-width: 650px) {
+  .sidebar { display: none; }
+  .card-grid { grid-template-columns: 1fr; }
+  .bbl { max-width: 90%; }
+  .igrid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="hdr-left">
+    <div class="hdr-logo">🦁</div>
+    <div>
+      <div class="hdr-title">GirGuard AI</div>
+      <div class="hdr-sub">Human-Wildlife Conflict Assistant · Gir Forest, Gujarat</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="online-pill"><div class="pdot"></div>Online</div>
+    <span class="ibm-badge">IBM Granite</span>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sb-section">Conversations</div>
+    <div class="sb-item act">💬 Current Chat</div>
+    <div class="sb-item" onclick="clearChat()">✨ New Chat</div>
+
+    <div class="sb-section">Agents</div>
+    <div class="sb-item" onclick="sq('Run the full wildlife detection pipeline now')">🔄 Full Pipeline</div>
+    <div class="sb-item" onclick="sq('Predict wildlife movement and show village risk scores')">🐾 Movement Agent</div>
+    <div class="sb-item" onclick="sq('Show all active village alerts and advisories')">🔔 Alert Agent</div>
+    <div class="sb-item" onclick="sq('Show response team deployment and tactical briefing')">🚨 Response Agent</div>
+    <div class="sb-item" onclick="sq('I want to file a livestock loss compensation claim')">💰 Compensation</div>
+    <div class="sb-item" onclick="sq('Show the conflict hotspot dashboard and 90-day trends')">📊 Dashboard</div>
+
+    <div class="sb-footer">
+      <div class="sb-footer-title">Quick Actions</div>
+      <button class="qa-btn" onclick="sq('Report a lion sighting near Sasan Gir right now')">🚨 Report Sighting</button>
+      <button class="qa-btn" onclick="sq('What are the top 3 conflict hotspots this month?')">📍 Show Hotspots</button>
+      <button class="qa-btn" onclick="sq('How do I claim compensation for a buffalo killed by a leopard?')">📋 Claim Help</button>
+      <button class="qa-btn" onclick="sq('What is the forest department helpline number?')">📞 Helpline</button>
+    </div>
+  </div>
+
+  <!-- CHAT COLUMN -->
+  <div class="chat-col">
+
+    <!-- MESSAGES -->
+    <div id="msgs">
+      <div id="welcome" class="welcome">
+        <div class="wlc-icon">🦁</div>
+        <h2>GirGuard AI Assistant</h2>
+        <p>
+          I monitor wildlife movement in Gir Forest in real-time, alert villages,
+          coordinate forest department response, and help with livestock loss claims.<br>
+          Powered by <strong>IBM Granite LLM + IBM Cloud</strong>.
+        </p>
+        <div class="card-grid">
+          <div class="wcard" onclick="sq('Run the full wildlife detection pipeline now')">
+            <div class="wi">🔄</div>
+            <div class="wt">Run Full Pipeline</div>
+            <div class="ws">All 5 agents: detect, alert, deploy</div>
+          </div>
+          <div class="wcard" onclick="sq('Predict wildlife movement and show village risk scores')">
+            <div class="wi">🐾</div>
+            <div class="wt">Wildlife Movement</div>
+            <div class="ws">Predict lion/leopard movement toward villages</div>
+          </div>
+          <div class="wcard" onclick="sq('Show the conflict hotspot dashboard and trends')">
+            <div class="wi">📊</div>
+            <div class="wt">Hotspot Dashboard</div>
+            <div class="ws">90-day trends, top risk villages, team status</div>
+          </div>
+          <div class="wcard" onclick="sq('I want to file a livestock loss compensation claim')">
+            <div class="wi">💰</div>
+            <div class="wt">File a Claim</div>
+            <div class="ws">Livestock loss compensation with Granite AI guidance</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INPUT BAR -->
+    <div class="ibar">
+      <div class="iwrap">
+        <div class="chips">
+          <span class="chip" onclick="sq(this.textContent.trim())">🔄 Run pipeline</span>
+          <span class="chip" onclick="sq(this.textContent.trim())">🐾 Wildlife movement</span>
+          <span class="chip" onclick="sq(this.textContent.trim())">🔔 Village alerts</span>
+          <span class="chip" onclick="sq(this.textContent.trim())">💰 Compensation claim</span>
+          <span class="chip" onclick="sq(this.textContent.trim())">📊 Show hotspots</span>
+        </div>
+        <div class="irow">
+          <textarea id="ci" rows="1" placeholder="Ask about wildlife movement, alerts, claims, or type 'run pipeline'…"></textarea>
+          <button class="sbtn" id="sbtn" onclick="doSend()">&#9658;</button>
+        </div>
+        <div class="hint">Connect Flask API on localhost:5000 for live agent responses · Works offline in demo mode</div>
+      </div>
+    </div>
+
+  </div><!-- /chat-col -->
+</div><!-- /layout -->
+
+<script>
+const API = 'http://localhost:5000/api';
+let pipeData = null;
+
+/* ── textarea auto-resize ── */
+const ci = document.getElementById('ci');
+ci.addEventListener('input', () => { ci.style.height = 'auto'; ci.style.height = Math.min(ci.scrollHeight, 130) + 'px'; });
+ci.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } });
+
+/* ── helpers ── */
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function tstr(){ return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true}); }
+function rcol(v){ return v>=75?'var(--red)':v>=55?'var(--orange)':v>=35?'var(--yellow)':'var(--green)'; }
+function scls(s){ return {CRITICAL:'sc',HIGH:'sh',MEDIUM:'sm',LOW:'sl'}[(s||'').toUpperCase()]||'sl'; }
+function sc(s){ return `<span class="sev ${scls(s)}">${esc(s)}</span>`; }
+function bot(html){ scroll(); return html; }
+function scroll(){ const m=document.getElementById('msgs'); setTimeout(()=>{ m.scrollTop=m.scrollHeight; },30); }
+function hideWelcome(){ const w=document.getElementById('welcome'); if(w) w.remove(); }
+
+function sq(text){ ci.value=text; doSend(); }
+function clearChat(){
+  document.getElementById('msgs').innerHTML = `
+  <div id="welcome" class="welcome">
+    <div class="wlc-icon">🦁</div><h2>GirGuard AI Assistant</h2>
+    <p>I monitor wildlife movement in Gir Forest in real-time, alert villages, coordinate forest department response, and help with livestock loss claims.<br>Powered by <strong>IBM Granite LLM + IBM Cloud</strong>.</p>
+    <div class="card-grid">
+      <div class="wcard" onclick="sq('Run the full wildlife detection pipeline now')"><div class="wi">🔄</div><div class="wt">Run Full Pipeline</div><div class="ws">All 5 agents: detect, alert, deploy</div></div>
+      <div class="wcard" onclick="sq('Predict wildlife movement and show village risk scores')"><div class="wi">🐾</div><div class="wt">Wildlife Movement</div><div class="ws">Predict lion/leopard movement toward villages</div></div>
+      <div class="wcard" onclick="sq('Show the conflict hotspot dashboard and trends')"><div class="wi">📊</div><div class="wt">Hotspot Dashboard</div><div class="ws">90-day trends, top risk villages</div></div>
+      <div class="wcard" onclick="sq('I want to file a livestock loss compensation claim')"><div class="wi">💰</div><div class="wt">File a Claim</div><div class="ws">Livestock loss compensation with Granite AI</div></div>
+    </div>
+  </div>`;
+  pipeData = null;
+}
+
+/* ── message rendering ── */
+function addUser(text){
+  hideWelcome();
+  document.getElementById('msgs').insertAdjacentHTML('beforeend',`
+    <div class="row user"><div class="av usr">👤</div><div class="bbl usr">${esc(text)}</div></div>
+    <div class="ts-line user">${tstr()}</div>`);
+  scroll();
+}
+
+function addTyping(){
+  const id='t'+Date.now();
+  document.getElementById('msgs').insertAdjacentHTML('beforeend',`
+    <div class="row" id="${id}"><div class="av ai">🤖</div><div class="bbl ai"><div class="tdots"><span></span><span></span><span></span></div></div></div>`);
+  scroll(); return id;
+}
+function rmTyping(id){ const el=document.getElementById(id); if(el)el.remove(); }
+
+function addAI(html){
+  document.getElementById('msgs').insertAdjacentHTML('beforeend',`
+    <div class="row"><div class="av ai">🤖</div><div class="bbl ai">${html}</div></div>
+    <div class="ts-line">${tstr()}</div>`);
+  scroll();
+}
+
+/* ── send ── */
+function doSend(){
+  const text = ci.value.trim(); if(!text) return;
+  ci.value=''; ci.style.height='auto';
+  document.getElementById('sbtn').disabled = true;
+  route(text).finally(()=>{ document.getElementById('sbtn').disabled=false; });
+}
+
+/* ── router ── */
+async function route(text){
+  addUser(text);
+  await sleep(500);
+  const lo = text.toLowerCase();
+  const tid = addTyping();
+  try {
+    if (/pipeline|run all|full run|detect|start system|run pipeline/i.test(lo)){
+      rmTyping(tid); await doPipeline();
+    } else if (/movement|predict|risk score|wildlife.*move|sighting|lion.*near|leopard.*near|where.*animal/i.test(lo)){
+      rmTyping(tid); await doMovement();
+    } else if (/alert|warn|villager|village.*safe|notify|sms/i.test(lo)){
+      rmTyping(tid); await doAlerts();
+    } else if (/response|deploy|team|ranger|dispatch|sop|protocol|tactical/i.test(lo)){
+      rmTyping(tid); await doResponse();
+    } else if (/compens|claim|livestock|cattle|buffalo|cow|goat|kill|attack.*animal|reimburse|money|payment/i.test(lo)){
+      rmTyping(tid); await doComp(text);
+    } else if (/dashboard|hotspot|trend|statistic|report|90.day|history|overview/i.test(lo)){
+      rmTyping(tid); await doDash();
+    } else if (/helpline|contact|number|phone|call|emergency/i.test(lo)){
+      rmTyping(tid); addAI(helplineCard());
+    } else if (/what|about|help|how do|explain|who are you/i.test(lo)){
+      rmTyping(tid); addAI(aboutCard());
+    } else {
+      rmTyping(tid); addAI(fallback());
+    }
+  } catch(e){
+    rmTyping(tid);
+    addAI(`<span style="color:var(--red)">Error: ${esc(e.message)}</span><br><span style="color:var(--muted);font-size:12px;">Make sure main.py is running on port 5000, or use demo mode.</span>`);
+  }
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+/* ── intent handlers ── */
+async function doPipeline(){
+  addAI(`<div class="lbl">System</div>Invoking all 5 IBM Granite agents…`);
+  const tid=addTyping();
+  try{
+    const r = await apiFetch('/run-pipeline','POST',null);
+    pipeData = r; rmTyping(tid); addAI(pipeCard(r));
+  } catch { rmTyping(tid); addAI(offlinePipe()); }
+}
+
+async function doMovement(){
+  const tid=addTyping();
+  try{
+    const r = await apiFetch('/predict','POST',null);
+    rmTyping(tid); addAI(movCard(r));
+  } catch { rmTyping(tid); addAI(offlineMov()); }
+}
+
+async function doAlerts(){
+  if(!pipeData){ const tid=addTyping(); try{ pipeData=await apiFetch('/run-pipeline','POST',null); rmTyping(tid); }catch{ rmTyping(tid); } }
+  addAI(pipeData?.village_alerts ? alertCard(pipeData.village_alerts) : offlineAlerts());
+}
+
+async function doResponse(){
+  if(!pipeData){ const tid=addTyping(); try{ pipeData=await apiFetch('/run-pipeline','POST',null); rmTyping(tid); }catch{ rmTyping(tid); } }
+  addAI(pipeData?.response_coordination ? respCard(pipeData.response_coordination) : offlineResp());
+}
+
+async function doComp(text){
+  const animals = detectAnimals(text);
+  if(animals.length){ addAI(compQuick(animals)); return; }
+  try{
+    const claim={claimant_name:'Farmer (Demo)',village_id:'V001',incident_date:today(),species:'Asiatic Lion',losses:[{animal:'cow',count:1}],has_vet_cert:true,has_fir:true,witness:true};
+    const r=await apiFetch('/compensation','POST',claim);
+    addAI(compCard(r));
+  } catch { addAI(offlineComp()); }
+}
+
+async function doDash(){
+  try{
+    const r=await apiFetch('/dashboard','GET',null);
+    addAI(dashCard(r));
+  } catch { addAI(pipeData?.dashboard ? dashCard(pipeData.dashboard) : offlineDash()); }
+}
+
+/* ── API ── */
+async function apiFetch(path, method, body){
+  const opts={method, headers:{'Content-Type':'application/json'}};
+  if(body!==null) opts.body=JSON.stringify(body);
+  const r=await fetch(API+path, {...opts, signal:AbortSignal.timeout(15000)});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+
+/* ── utils ── */
+const RATES={cow:25000,buffalo:35000,bull:30000,goat:5000,sheep:4500,camel:50000,horse:40000,donkey:15000,pig:8000,poultry:1000};
+function detectAnimals(t){ return Object.keys(RATES).filter(a=>t.toLowerCase().includes(a)); }
+function today(){ return new Date().toISOString().slice(0,10); }
+
+/* ── card builders ── */
+function pipeCard(d){
+  const mv=d.movement_prediction||{}, al=d.village_alerts||{}, rsp=d.response_coordination||{};
+  const comp=Array.isArray(d.compensation)?d.compensation:[];
+  const s=mv.sighting||{}, top=(mv.predictions||[])[0]||{};
+  const totalComp=comp.reduce((a,c)=>a+(c.total_compensation_inr||0),0);
+  return `
+  <div class="lbl">Pipeline Complete — 5 Agents Executed</div>
+  <div class="igrid">
+    <div class="icell"><div class="ik">Species Detected</div><div class="iv">${esc(s.species||'–')}</div></div>
+    <div class="icell"><div class="ik">Severity</div><div class="iv">${sc(top.severity||'–')}</div></div>
+    <div class="icell"><div class="ik">Top Risk Village</div><div class="iv">${esc(mv.top_risk_village||'–')}</div></div>
+    <div class="icell"><div class="ik">Alerts Sent</div><div class="iv">${al.alerts_issued||0} villages</div></div>
+    <div class="icell"><div class="ik">Teams Deployed</div><div class="iv">${(rsp.teams_deployed||[]).length}</div></div>
+    <div class="icell"><div class="ik">Total Compensation</div><div class="iv" style="color:var(--green)">₹${totalComp.toLocaleString('en-IN')}</div></div>
+  </div>
+  <hr class="hdiv">
+  <div style="font-size:12px;color:var(--muted)">Speed: ${s.speed_kmh||0} km/h → ${esc(s.direction||'')} &nbsp;|&nbsp; Location: (${(s.lat||0).toFixed(3)}N, ${(s.lon||0).toFixed(3)}E)</div>
+  <hr class="hdiv">
+  <div style="font-size:12px;font-weight:600;margin-bottom:6px">Granite AI Advisory</div>
+  <div class="gbox">${esc(mv.advisory||'–')}</div>
+  <hr class="hdiv">
+  <div style="font-size:11px;color:var(--muted)">
+    Ask: <span style="color:var(--accent);cursor:pointer" onclick="sq('Show village alerts')">alerts</span> ·
+    <span style="color:var(--accent);cursor:pointer" onclick="sq('Show response deployment')">deployment</span> ·
+    <span style="color:var(--accent);cursor:pointer" onclick="sq('Show hotspot dashboard')">dashboard</span>
+  </div>`;
+}
+
+function movCard(mv){
+  const s=mv.sighting||{}, preds=(mv.predictions||[]).slice(0,6);
+  return `
+  <div class="lbl">Wildlife Movement Prediction Agent</div>
+  <div class="igrid">
+    <div class="icell"><div class="ik">Species</div><div class="iv">${esc(s.species||'–')}</div></div>
+    <div class="icell"><div class="ik">Speed / Direction</div><div class="iv">${s.speed_kmh||0} km/h ${esc(s.direction||'')}</div></div>
+    <div class="icell"><div class="ik">Time</div><div class="iv">${esc(s.time||'–')}</div></div>
+    <div class="icell"><div class="ik">Zone Risk</div><div class="iv">${sc((s.zone_risk||'low').toUpperCase())}</div></div>
+  </div>
+  <hr class="hdiv">
+  <div style="font-size:12px;font-weight:600;margin-bottom:8px">Village Risk Scores</div>
+  ${preds.map(p=>`
+    <div class="rrow">
+      <div class="rname">${esc(p.village_name||'')}</div>
+      <div class="rbar"><div class="rfill" style="width:${p.risk_score||0}%;background:${rcol(p.risk_score||0)}"></div></div>
+      <div class="rnum">${(p.risk_score||0).toFixed(0)}</div>
+      <span class="sev ${scls(p.severity)}" style="font-size:9px;padding:1px 5px">${esc(p.severity||'')}</span>
+    </div>`).join('')}
+  <hr class="hdiv">
+  <div class="gbox">${esc(mv.advisory||'–')}</div>`;
+}
+
+function alertCard(al){
+  const list=(al.villages_alerted||[]).slice(0,6);
+  return `
+  <div class="lbl">Village Alert Agent — ${al.alerts_issued||0} Alerts Dispatched</div>
+  <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Species: ${esc(al.species||'–')}</div>
+  ${list.map(a=>`
+    <div class="apill">
+      <span style="font-weight:600">${esc(a.village||'')}</span>
+      <div class="av-r"><span>${(a.distance_km||0).toFixed(1)} km</span><span>ETA: ${esc(a.tta||'?')}</span>${sc(a.severity)}</div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);padding:3px 11px 5px;border-left:2px solid var(--border);margin-left:10px;margin-bottom:2px">${esc((a.advisory||'').slice(0,110))}…</div>
+  `).join('')}
+  <hr class="hdiv">
+  <div style="font-size:11px;color:var(--muted)">Channels: SMS · GirAlert Push · Public Address (HIGH/CRITICAL only)</div>`;
+}
+
+function respCard(r){
+  const inc=r.incident||{}, teams=r.teams_deployed||[], sop=r.sop_steps||[];
+  return `
+  <div class="lbl">Response Coordination Agent</div>
+  <div class="igrid">
+    <div class="icell"><div class="ik">Order ID</div><div class="iv" style="font-size:11px;color:var(--accent)">${esc(r.deployment_order||'–')}</div></div>
+    <div class="icell"><div class="ik">Severity</div><div class="iv">${sc(inc.severity||'–')}</div></div>
+    <div class="icell"><div class="ik">Target Village</div><div class="iv">${esc(inc.target_village||'–')}</div></div>
+    <div class="icell"><div class="ik">Teams</div><div class="iv">${teams.length} deployed</div></div>
+  </div>
+  <hr class="hdiv">
+  <div style="font-size:12px;font-weight:600;margin-bottom:5px">Deployed Teams</div>
+  ${teams.map(t=>`<div class="apill"><span style="font-weight:600">${esc(t.name||'')}</span><div class="av-r"><span>${t.members||0} members</span><span style="color:var(--orange)">ETA: ${t.eta_min||'?'} min</span></div></div>`).join('')}
+  <hr class="hdiv">
+  <div style="font-size:12px;font-weight:600;margin-bottom:4px">Standard Operating Procedure</div>
+  <div class="sop">${sop.map((s,i)=>`<div class="sop-row"><div class="sop-n">${i+1}</div><div>${esc(s)}</div></div>`).join('')}</div>
+  <hr class="hdiv">
+  <div class="gbox">${esc(r.tactical_briefing||'–')}</div>`;
+}
+
+function compCard(d){
+  const bd=d.compensation_breakdown||[];
+  return `
+  <div class="lbl">Compensation Assistant Agent</div>
+  <div class="igrid">
+    <div class="icell"><div class="ik">Claim ID</div><div class="iv" style="font-size:11px;color:var(--accent)">${esc(d.claim_id||'–')}</div></div>
+    <div class="icell"><div class="ik">Status</div><div class="iv"><span class="sev ${d.status==='APPROVED_FOR_PROCESSING'?'sl':'sm'}">${esc((d.status||'').replace(/_/g,' '))}</span></div></div>
+    <div class="icell"><div class="ik">Eligible</div><div class="iv" style="color:${d.eligibility?'var(--green)':'var(--red)'}">${d.eligibility?'Yes':'No'}</div></div>
+    <div class="icell"><div class="ik">Total Amount</div><div class="iv" style="color:var(--green)">₹${(d.total_compensation_inr||0).toLocaleString('en-IN')}</div></div>
+  </div>
+  <hr class="hdiv">
+  <div style="font-size:12px;font-weight:600;margin-bottom:4px">Breakdown</div>
+  ${bd.map(b=>`<div class="crow"><span>${b.count}× ${esc(b.animal||'')}</span><span>@ ₹${(b.rate_inr||0).toLocaleString('en-IN')} = <strong>₹${(b.amount||0).toLocaleString('en-IN')}</strong></span></div>`).join('')}
+  <div class="crow"><span>Total</span><span>₹${(d.total_compensation_inr||0).toLocaleString('en-IN')}</span></div>
+  <hr class="hdiv">
+  <div class="gbox">${esc(d.guidance||'–')}</div>`;
+}
+
+function compQuick(animals){
+  let total=0;
+  const rows=animals.map(a=>{ const r=RATES[a]||0; total+=r; return `<div class="crow"><span>1× ${a}</span><span>₹${r.toLocaleString('en-IN')}</span></div>`; });
+  return `
+  <div class="lbl">Compensation Quick Estimate</div>
+  <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Gujarat Forest Dept. official rates:</div>
+  ${rows.join('')}
+  <div class="crow"><span>Estimated Total</span><span>₹${total.toLocaleString('en-IN')}</span></div>
+  <hr class="hdiv">
+  <div style="font-size:12px;color:var(--muted);line-height:1.9">
+    Required documents:<br>
+    1. Veterinary Certificate of death/injury<br>
+    2. FIR / Forest officer complaint copy<br>
+    3. Livestock ownership proof (Pashupalan)<br>
+    4. Bank passbook + Aadhar card<br>
+    5. Witness statement (panchayat member)<br><br>
+    File within <strong style="color:var(--yellow)">15 days</strong> of incident. Helpline: <strong style="color:var(--accent)">1800-233-0918</strong>
+  </div>`;
+}
+
+function dashCard(d){
+  const t=d.trends_90d||{}, hs=(d.hotspots||[]).slice(0,5), ai=d.active_incident||{};
+  return `
+  <div class="lbl">Conflict Hotspot Dashboard</div>
+  <div class="igrid">
+    <div class="icell"><div class="ik">Incidents (90d)</div><div class="iv">${d.total_incidents_90d||0}</div></div>
+    <div class="icell"><div class="ik">Night Ratio</div><div class="iv">${t.night_ratio||0}%</div></div>
+    <div class="icell"><div class="ik">Resolution Rate</div><div class="iv" style="color:var(--green)">${t.resolution_rate||0}%</div></div>
+    <div class="icell"><div class="ik">Last 7 Days</div><div class="iv">${t.count_7d||0} incidents</div></div>
+  </div>
+  <hr class="hdiv">
+  <div style="font-size:12px;font-weight:600;margin-bottom:8px">Top Conflict Hotspots</div>
+  ${hs.map(h=>`
+    <div class="rrow">
+      <div class="rname">${esc(h.village||'')}</div>
+      <div class="rbar"><div class="rfill" style="width:${h.risk_index||0}%;background:${rcol(h.risk_index||0)}"></div></div>
+      <div class="rnum">${h.risk_index||0}</div>
+      <span class="sev ${scls(h.hotspot_level)}" style="font-size:9px;padding:1px 5px">${esc(h.hotspot_level||'')}</span>
+    </div>`).join('')}
+  <hr class="hdiv">
+  <div style="font-size:12px;font-weight:600;margin-bottom:4px">Active Incident</div>
+  <div class="igrid">
+    <div class="icell"><div class="ik">Species</div><div class="iv">${esc(ai.species||'–')}</div></div>
+    <div class="icell"><div class="ik">Severity</div><div class="iv">${sc(ai.severity||'–')}</div></div>
+  </div>
+  <hr class="hdiv">
+  <div class="gbox">${esc(d.executive_summary||'–')}</div>`;
+}
+
+function helplineCard(){
+  return `
+  <div class="lbl">Emergency Contacts — Gir Forest</div>
+  <div class="igrid">
+    <div class="icell"><div class="ik">Forest Dept. Helpline</div><div class="iv" style="color:var(--accent)">1800-233-0918</div></div>
+    <div class="icell"><div class="ik">Wildlife SOS Gujarat</div><div class="iv" style="color:var(--accent)">1800-200-9743</div></div>
+    <div class="icell"><div class="ik">Sasan Range Team</div><div class="iv" style="color:var(--accent)">+91-9876501001</div></div>
+    <div class="icell"><div class="ik">Rapid Response Unit</div><div class="iv" style="color:var(--accent)">+91-9876501005</div></div>
+    <div class="icell"><div class="ik">Talala Range</div><div class="iv" style="color:var(--accent)">+91-9876501003</div></div>
+    <div class="icell"><div class="ik">Una Range</div><div class="iv" style="color:var(--accent)">+91-9876501004</div></div>
+  </div>
+  <hr class="hdiv">
+  <div style="font-size:12px;color:var(--muted);line-height:1.9">
+    In an emergency:<br>
+    1. Call the helpline immediately<br>
+    2. Do not approach or corner the animal<br>
+    3. Move people and livestock indoors<br>
+    4. Wait for the forest team to arrive
+  </div>`;
+}
+
+function aboutCard(){
+  return `
+  <div class="lbl">About GirGuard AI</div>
+  <div style="font-size:13px;line-height:1.8;margin-bottom:12px">
+    I am <strong>GirGuard AI</strong>, an agentic assistant powered by <strong style="color:var(--accent)">IBM Granite LLM</strong> on <strong style="color:var(--accent)">IBM Cloud</strong>. I coordinate 5 specialised AI agents to protect both people and wildlife in the Gir Forest region.
+  </div>
+  <div class="igrid">
+    <div class="icell"><div class="ik">🐾 Movement Agent</div><div class="iv" style="font-size:11px;font-weight:400">Predicts lion/leopard movement toward villages</div></div>
+    <div class="icell"><div class="ik">🔔 Alert Agent</div><div class="iv" style="font-size:11px;font-weight:400">Issues SMS, PA and push alerts to villagers</div></div>
+    <div class="icell"><div class="ik">🚨 Response Agent</div><div class="iv" style="font-size:11px;font-weight:400">Deploys nearest forest teams with SOP guidance</div></div>
+    <div class="icell"><div class="ik">💰 Compensation Agent</div><div class="iv" style="font-size:11px;font-weight:400">Processes livestock loss claims (Gujarat norms)</div></div>
+  </div>
+  <hr class="hdiv">
+  <div style="font-size:12px;color:var(--muted)">
+    Try: <span style="color:var(--accent);cursor:pointer" onclick="sq('Run the full pipeline')">run pipeline</span> ·
+    <span style="color:var(--accent);cursor:pointer" onclick="sq('Show hotspot dashboard')">hotspots</span> ·
+    <span style="color:var(--accent);cursor:pointer" onclick="sq('Help me file a compensation claim for a cow')">file a claim</span>
+  </div>`;
+}
+
+function fallback(){
+  const opts=[
+    {i:'🔄',t:'Run full pipeline',a:'Run the full wildlife detection pipeline now'},
+    {i:'🐾',t:'Wildlife movement',a:'Predict wildlife movement toward villages'},
+    {i:'🔔',t:'Village alerts',a:'Show all active village alerts'},
+    {i:'🚨',t:'Response teams',a:'Show response team deployment status'},
+    {i:'💰',t:'Compensation',a:'I need help filing a livestock compensation claim'},
+    {i:'📊',t:'Hotspot dashboard',a:'Show the conflict hotspot dashboard'},
+  ];
+  return `
+  <div style="font-size:13px;margin-bottom:12px">I specialise in the Gir Forest human-wildlife conflict domain. Here is what I can help with:</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+    ${opts.map(o=>`<div style="background:var(--surf2);border:1px solid var(--border);border-radius:7px;padding:9px 11px;cursor:pointer;font-size:12px" onclick="sq('${o.a}')">${o.i} <strong>${o.t}</strong></div>`).join('')}
+  </div>`;
+}
+
+/* ── offline fallbacks ── */
+function offlinePipe(){ return `<div class="lbl">Offline Demo</div><div class="igrid"><div class="icell"><div class="ik">Species</div><div class="iv">Asiatic Lion</div></div><div class="icell"><div class="ik">Severity</div><div class="iv"><span class="sev sh">HIGH</span></div></div><div class="icell"><div class="ik">Top Risk Village</div><div class="iv">Sasan Gir</div></div><div class="icell"><div class="ik">Alerts Sent</div><div class="iv">5 villages</div></div></div><hr class="hdiv"><div style="font-size:12px;color:var(--muted)">⚠ API offline — start <code>python main.py</code> for live results.</div>`; }
+function offlineMov(){  return `<div class="lbl">Movement Prediction (Demo)</div><div class="gbox">Wildlife movement probability toward settlement zones is ELEVATED. Recommend heightened monitoring during dusk/dawn hours near buffer areas.</div><div style="font-size:11px;color:var(--muted);margin-top:8px">⚠ Start <code>python main.py</code> for live predictions.</div>`; }
+function offlineAlerts(){ return `<div class="lbl">Village Alerts (Demo)</div><div class="apill"><span style="font-weight:600">Sasan Gir</span><div class="av-r"><span>2.1 km</span><span class="sev sh">HIGH</span></div></div><div class="apill"><span style="font-weight:600">Talala</span><div class="av-r"><span>5.4 km</span><span class="sev sm">MEDIUM</span></div></div><div style="font-size:11px;color:var(--muted);margin-top:8px">⚠ Start <code>python main.py</code> for live data.</div>`; }
+function offlineResp(){  return `<div class="lbl">Response Coordination (Demo)</div><div class="apill"><span style="font-weight:600">Sasan Range Team</span><div class="av-r"><span>8 members</span><span style="color:var(--orange)">ETA: 5 min</span></div></div><div style="font-size:11px;color:var(--muted);margin-top:8px">⚠ Start <code>python main.py</code> for live data.</div>`; }
+function offlineComp(){  return `<div class="lbl">Compensation (Demo)</div><div class="crow"><span>1× Cow</span><span>₹25,000</span></div><div class="crow"><span>Total</span><span>₹25,000</span></div><div style="font-size:11px;color:var(--muted);margin-top:8px">⚠ Start <code>python main.py</code> for live processing.</div>`; }
+function offlineDash(){  return `<div class="lbl">Dashboard (Demo)</div><div class="igrid"><div class="icell"><div class="ik">Incidents (90d)</div><div class="iv">78</div></div><div class="icell"><div class="ik">Night Ratio</div><div class="iv">51%</div></div><div class="icell"><div class="ik">Resolution Rate</div><div class="iv" style="color:var(--green)">82%</div></div><div class="icell"><div class="ik">Active Species</div><div class="iv">Asiatic Lion</div></div></div><div style="font-size:11px;color:var(--muted);margin-top:8px">⚠ Start <code>python main.py</code> for live data.</div>`; }
+</script>
+</body>
+</html>

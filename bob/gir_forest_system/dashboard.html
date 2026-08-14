@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gir Forest HWC Mitigation System</title>
+<style>
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e3a5f;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --orange: #f97316;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --purple: #8b5cf6;
+    --accent: #06b6d4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+  }
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #0d1b3e 0%, #1a2f5e 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  header .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  header .logo {
+    width: 40px; height: 40px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+  }
+  header h1 { font-size: 18px; font-weight: 700; color: #fff; }
+  header p  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .ibm-badge {
+    background: #0f62fe;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+  }
+  #status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  #clock { color: var(--muted); font-size: 12px; }
+
+  /* ── Layout ── */
+  .layout { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 61px); }
+
+  /* ── Sidebar ── */
+  nav {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 16px 0;
+    position: sticky;
+    top: 61px;
+    height: calc(100vh - 61px);
+    overflow-y: auto;
+  }
+  .nav-section { padding: 8px 16px 4px; font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-top: 8px; }
+  nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 20px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+    border-left: 3px solid transparent;
+    transition: all .15s;
+    cursor: pointer;
+  }
+  nav a:hover, nav a.active {
+    color: var(--text);
+    background: var(--surface2);
+    border-left-color: var(--accent);
+  }
+  nav a .icon { font-size: 16px; width: 20px; text-align: center; }
+
+  /* ── Main content ── */
+  main { padding: 24px; overflow-y: auto; }
+
+  /* ── Panel ── */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+
+  /* ── KPI tiles ── */
+  .kpi {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+  .kpi .val { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .kpi .lbl { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Severity badges ── */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .badge-critical { background: rgba(239,68,68,.2);  color: var(--red);    border: 1px solid var(--red); }
+  .badge-high     { background: rgba(249,115,22,.2); color: var(--orange); border: 1px solid var(--orange); }
+  .badge-medium   { background: rgba(245,158,11,.2); color: var(--yellow); border: 1px solid var(--yellow); }
+  .badge-low      { background: rgba(16,185,129,.2); color: var(--green);  border: 1px solid var(--green); }
+
+  /* ── Table ── */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--border); text-transform: uppercase; }
+  td { padding: 10px 12px; border-bottom: 1px solid rgba(30,58,95,.5); font-size: 13px; }
+  tr:hover td { background: var(--surface2); }
+
+  /* ── Risk bar ── */
+  .risk-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .risk-bar { height: 6px; border-radius: 3px; flex: 1; background: var(--surface2); }
+  .risk-bar-fill { height: 100%; border-radius: 3px; }
+  .risk-val { font-size: 12px; color: var(--muted); width: 30px; text-align: right; }
+
+  /* ── Alert item ── */
+  .alert-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    background: var(--surface2);
+  }
+  .alert-item .a-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .alert-item .a-village { font-weight: 600; font-size: 14px; }
+  .alert-item .a-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .alert-item .a-advisory {
+    font-size: 12px;
+    color: var(--text);
+    background: rgba(6,182,212,.06);
+    border-left: 3px solid var(--accent);
+    padding: 8px 10px;
+    margin-top: 8px;
+    border-radius: 0 4px 4px 0;
+    line-height: 1.5;
+  }
+  .channels { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .channel-tag {
+    background: rgba(59,130,246,.15);
+    color: var(--blue);
+    border: 1px solid rgba(59,130,246,.3);
+    border-radius: 4px;
+    font-size: 10px;
+    padding: 2px 7px;
+  }
+
+  /* ── Team card ── */
+  .team-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .team-card .t-name { font-weight: 600; margin-bottom: 6px; }
+  .team-card .t-info { font-size: 12px; color: var(--muted); line-height: 1.8; }
+  .status-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+  }
+
+  /* ── Claim form ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: 12px; color: var(--muted); }
+  input, select, textarea {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 8px 10px;
+    font-size: 13px;
+    outline: none;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  .loss-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .loss-row select, .loss-row input { flex: 1; }
+  .btn {
+    padding: 9px 20px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all .15s;
+  }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-accent  { background: var(--accent); color: var(--bg); }
+  .btn-accent:hover { opacity: .9; }
+  .btn-danger  { background: rgba(239,68,68,.15); color: var(--red); border: 1px solid var(--red); }
+  .btn-sm      { padding: 5px 12px; font-size: 12px; }
+
+  /* ── Map placeholder ── */
+  .map-placeholder {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    height: 320px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 13px;
+    position: relative;
+    overflow: hidden;
+  }
+  /* SVG map dots */
+  .map-dot {
+    position: absolute;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    animation: pulseDot 2s infinite;
+  }
+  @keyframes pulseDot { 0%,100%{transform:scale(1)} 50%{transform:scale(1.4)} }
+
+  /* ── SOP list ── */
+  .sop-item {
+    display: flex;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(30,58,95,.4);
+  }
+  .sop-num {
+    min-width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--bg);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ── Granite box ── */
+  .granite-box {
+    background: rgba(6,182,212,.07);
+    border: 1px solid rgba(6,182,212,.25);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text);
+    margin-top: 12px;
+  }
+  .granite-label {
+    font-size: 10px;
+    color: var(--accent);
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  /* ── Sighting form ── */
+  .sighting-form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+
+  /* ── Loading overlay ── */
+  #loader {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,15,30,.85);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+  #loader.show { display: flex; }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  #loader p { color: var(--muted); font-size: 13px; }
+
+  /* ── Claim result ── */
+  #claim-result {
+    display: none;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-top: 16px;
+  }
+
+  /* ── Chart bars (pure CSS) ── */
+  .bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 120px; padding: 10px 0; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .bar { width: 100%; border-radius: 4px 4px 0 0; transition: height .4s; }
+  .bar-lbl { font-size: 10px; color: var(--muted); text-align: center; }
+  .bar-val { font-size: 11px; color: var(--text); font-weight: 600; }
+
+  /* ── Chat panel ── */
+  #tab-chat {
+    display: none;
+    flex-direction: column;
+    height: calc(100vh - 61px - 48px); /* viewport minus header minus page title row */
+    min-height: 500px;
+  }
+  #tab-chat.active { display: flex; }
+
+  .chat-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    flex-shrink: 0;
+  }
+  .chat-toolbar h2 { font-size: 20px; }
+  .chat-toolbar .toolbar-right { display: flex; gap: 8px; }
+
+  /* conversation list */
+  .conv-list {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .conv-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 12px 4px 10px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all .15s;
+    position: relative;
+  }
+  .conv-pill.active-conv { background: rgba(6,182,212,.12); border-color: var(--accent); color: var(--text); }
+  .conv-pill .conv-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .conv-pill.active-conv .conv-dot { background: var(--accent); }
+  .conv-pill .del-conv {
+    font-size: 13px;
+    color: var(--muted);
+    margin-left: 2px;
+    line-height: 1;
+    padding: 0 2px;
+  }
+  .conv-pill .del-conv:hover { color: var(--red); }
+  .new-conv-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(6,182,212,.1);
+    border: 1px dashed var(--accent);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 12px;
+    color: var(--accent);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .new-conv-btn:hover { background: rgba(6,182,212,.2); }
+
+  /* messages area */
+  .chat-msgs-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px 10px 0 0;
+    padding: 18px 20px;
+    scroll-behavior: smooth;
+  }
+  .chat-msgs-wrap::-webkit-scrollbar { width: 4px; }
+  .chat-msgs-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* welcome banner inside chat */
+  .chat-welcome {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+  }
+  .chat-welcome .cw-icon { font-size: 44px; margin-bottom: 12px; }
+  .chat-welcome h3 { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .chat-welcome p  { font-size: 13px; line-height: 1.7; max-width: 480px; margin: 0 auto 24px; }
+  .chat-starters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    max-width: 480px;
+    margin: 0 auto;
+    text-align: left;
+  }
+  .cs-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: all .15s;
+    font-size: 12px;
+  }
+  .cs-card:hover { border-color: var(--accent); background: rgba(6,182,212,.07); }
+  .cs-card b { display: block; color: var(--text); font-size: 12px; margin-bottom: 2px; }
+  .cs-card span { color: var(--muted); font-size: 11px; }
+
+  /* message rows */
+  .cmsg-row { display: flex; gap: 10px; margin-bottom: 4px; animation: cmsg-in .2s ease-out; }
+  .cmsg-row.user { flex-direction: row-reverse; }
+  @keyframes cmsg-in { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+  .cmsg-av {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .cmsg-av.ai  { background: rgba(6,182,212,.12); border: 1px solid rgba(6,182,212,.25); }
+  .cmsg-av.usr { background: rgba(59,130,246,.12); border: 1px solid rgba(59,130,246,.3); }
+  .cmsg-bbl {
+    max-width: 74%;
+    padding: 10px 13px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .cmsg-bbl.ai  { background: var(--surface); border: 1px solid var(--border); border-top-left-radius: 3px; }
+  .cmsg-bbl.usr { background: #1e3a5f; border: 1px solid #2a4d7a; border-top-right-radius: 3px; color: var(--text); }
+  .cmsg-ts { font-size: 10px; color: var(--muted); padding: 1px 40px 6px; }
+  .cmsg-ts.user { text-align: right; }
+
+  /* typing dots */
+  .chat-typing-dots { display: flex; gap: 4px; align-items: center; padding: 3px 0; }
+  .chat-typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: ctd 1.2s infinite; }
+  .chat-typing-dots span:nth-child(2) { animation-delay: .2s; }
+  .chat-typing-dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes ctd { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-4px)} }
+
+  /* inner bubble elements */
+  .cb-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--accent); margin-bottom: 7px; }
+  .cb-div  { border: none; border-top: 1px solid var(--border); margin: 8px 0; }
+  .cb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 5px 0; }
+  .cb-cell { background: var(--surface2); border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px; }
+  .cb-ck   { font-size: 10px; color: var(--muted); margin-bottom: 1px; }
+  .cb-cv   { font-size: 12px; font-weight: 600; }
+  .cb-rrow { display: flex; align-items: center; gap: 7px; margin: 3px 0; }
+  .cb-rname{ font-size: 11px; width: 100px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cb-rbar { flex: 1; height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+  .cb-rfill{ height: 100%; border-radius: 2px; }
+  .cb-rnum { font-size: 10px; color: var(--muted); width: 24px; text-align: right; }
+  .cb-gbox { background: rgba(6,182,212,.07); border: 1px solid rgba(6,182,212,.2); border-radius: 6px; padding: 9px 11px; font-size: 12px; line-height: 1.7; margin-top: 4px; }
+  .cb-apill{ display: flex; align-items: center; justify-content: space-between; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; margin-top: 5px; font-size: 11px; }
+  .cb-apill .cap-r { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+  .cb-crow { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid rgba(30,58,95,.3); font-size: 11px; }
+  .cb-crow:last-child { border: none; font-weight: 700; color: var(--green); }
+
+  /* chips + input */
+  .chat-chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 0 6px; flex-shrink: 0; }
+  .chat-chip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 11px;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+  .chat-chip:hover { border-color: var(--accent); color: var(--text); background: rgba(6,182,212,.08); }
+  .chat-input-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    padding: 10px 14px;
+    transition: border-color .2s;
+    flex-shrink: 0;
+  }
+  .chat-input-row:focus-within { border-color: var(--accent); }
+  #chat-ta {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    resize: none;
+    max-height: 110px;
+    line-height: 1.5;
+  }
+  #chat-ta::placeholder { color: var(--muted); }
+  #chat-send {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    background: var(--accent);
+    border: none;
+    color: #0a0f1e;
+    cursor: pointer;
+    font-size: 17px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: background .15s;
+  }
+  #chat-send:hover    { background: #0891b2; }
+  #chat-send:disabled { background: var(--surface); color: var(--muted); cursor: default; }
+  .chat-hint { font-size: 11px; color: var(--muted); text-align: center; padding: 6px 0 0; flex-shrink: 0; }
+
+  /* responsive */
+  @media(max-width:900px) {
+    .layout { grid-template-columns: 1fr; }
+    nav { display: none; }
+    .grid-4 { grid-template-columns: 1fr 1fr; }
+    #tab-chat { height: auto; min-height: 600px; }
+    .chat-msgs-wrap { height: 400px; flex: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div id="loader">
+  <div class="spinner"></div>
+  <p id="loader-msg">Running AI pipeline...</p>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="brand">
+    <div class="logo">🦁</div>
+    <div>
+      <h1>Gir Forest HWC Mitigation System</h1>
+      <p>Human-Wildlife Conflict Mitigation · Powered by IBM Granite LLM + IBM Cloud</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <div id="status-dot"></div>
+    <span id="clock"></span>
+    <span class="ibm-badge">IBM Granite</span>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- Sidebar nav -->
+  <nav>
+    <div class="nav-section">Overview</div>
+    <a class="active" data-tab="dashboard" onclick="showTab('dashboard',this)"><span class="icon">📊</span> Dashboard</a>
+    <a data-tab="incidents" onclick="showTab('incidents',this)"><span class="icon">⚡</span> Live Incident</a>
+    <div class="nav-section">Agents</div>
+    <a data-tab="movement" onclick="showTab('movement',this)"><span class="icon">🐾</span> Movement Prediction</a>
+    <a data-tab="alerts" onclick="showTab('alerts',this)"><span class="icon">🔔</span> Village Alerts</a>
+    <a data-tab="response" onclick="showTab('response',this)"><span class="icon">🚨</span> Response Coordination</a>
+    <a data-tab="compensation" onclick="showTab('compensation',this)"><span class="icon">💰</span> Compensation Claims</a>
+    <div class="nav-section">Tools</div>
+    <a data-tab="simulate" onclick="showTab('simulate',this)"><span class="icon">🎯</span> Simulate Sighting</a>
+    <a data-tab="about" onclick="showTab('about',this)"><span class="icon">ℹ️</span> About System</a>
+    <div class="nav-section">AI Chat</div>
+    <a data-tab="chat" onclick="showTab('chat',this)"><span class="icon">💬</span> GirGuard Chat</a>
+  </nav>
+
+  <!-- Main -->
+  <main>
+
+    <!-- ── DASHBOARD ── -->
+    <div id="tab-dashboard" class="tab-panel active">
+      <h2 style="margin-bottom:16px;font-size:20px;">📊 System Dashboard</h2>
+
+      <div class="grid-4" style="margin-bottom:16px;" id="kpi-row">
+        <div class="kpi"><div class="val" id="kpi-incidents">–</div><div class="lbl">Incidents (90 days)</div></div>
+        <div class="kpi"><div class="val" id="kpi-alerts">–</div><div class="lbl">Active Alerts</div></div>
+        <div class="kpi"><div class="val" id="kpi-teams">–</div><div class="lbl">Teams Deployed</div></div>
+        <div class="kpi"><div class="val" id="kpi-claims">–</div><div class="lbl">Pending Claims</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">📍 Top Conflict Hotspots</div>
+          <table>
+            <thead><tr><th>Village</th><th>Incidents</th><th>Risk Index</th><th>Level</th></tr></thead>
+            <tbody id="hotspot-table"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title">📈 90-Day Trend by Species</div>
+          <div class="bar-chart" id="species-chart"></div>
+          <div id="trend-stats" style="margin-top:12px;font-size:12px;color:var(--muted);"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🗺️ Gir Forest Conflict Map</div>
+        <div class="map-placeholder" id="conflict-map">
+          <svg width="100%" height="100%" style="position:absolute;top:0;left:0;" id="map-svg"></svg>
+          <span style="z-index:1;font-size:13px;">Interactive Hotspot Map — Gir Forest Region</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🤖 IBM Granite Executive Summary</div>
+        <div class="granite-label">Granite LLM · Executive Briefing</div>
+        <div class="granite-box" id="exec-summary">Loading AI summary...</div>
+      </div>
+    </div>
+
+    <!-- ── LIVE INCIDENT ── -->
+    <div id="tab-incidents" class="tab-panel">
+      <h2 style="margin-bottom:16px;font-size:20px;">⚡ Current Active Incident</h2>
+      <div class="card" id="active-incident-card">
+        <div class="card-title">Active Incident Details</div>
+        <div id="active-incident-body" style="color:var(--muted);">Run the pipeline to see live incident data.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🚀 Quick Actions</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <button class="btn btn-accent" onclick="runPipeline()">▶ Run Full Pipeline</button>
+          <button class="btn btn-primary" onclick="showTab('simulate', document.querySelector('[data-tab=simulate]'))">🎯 Simulate New Sighting</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MOVEMENT PREDICTION ── -->
+    <div id="tab-movement" class="tab-panel">
+      <h2 style="margin-bottom:16px;font-size:20px;">🐾 Wildlife Movement Prediction</h2>
+      <div class="card">
+        <div class="card-title">Latest Sighting Data</div>
+        <div id="sighting-info" style="color:var(--muted);">No data yet. Run pipeline first.</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Village Risk Predictions</div>
+        <table>
+          <thead><tr><th>Village</th><th>Distance (km)</th><th>Risk Score</th><th>ETA</th><th>Severity</th></tr></thead>
+          <tbody id="predictions-table"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-title">🤖 Granite Movement Advisory</div>
+        <div class="granite-label">Granite LLM · Movement Analysis</div>
+        <div class="granite-box" id="movement-advisory">No advisory yet.</div>
+      </div>
+    </div>
+
+    <!-- ── ALERTS ── -->
+    <div id="tab-alerts" class="tab-panel">
+      <h2 style="margin-bottom:16px;font-size:20px;">🔔 Village Alert & Early Warning</h2>
+      <div id="alert-summary-bar" class="card" style="display:flex;gap:24px;align-items:center;">
+        <span id="alert-count-badge" style="font-size:24px;font-weight:700;color:var(--red);">–</span>
+        <span style="color:var(--muted);font-size:13px;">villages alerted in latest run</span>
+      </div>
+      <div id="alerts-list"></div>
+    </div>
+
+    <!-- ── RESPONSE ── -->
+    <div id="tab-response" class="tab-panel">
+      <h2 style="margin-bottom:16px;font-size:20px;">🚨 Forest Department Response</h2>
+      <div class="card">
+        <div class="card-title">Deployment Order</div>
+        <div id="deployment-info" style="color:var(--muted);">No active deployment.</div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">👥 Deployed Teams</div>
+          <div id="teams-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🧰 Equipment Required</div>
+          <div id="equipment-list" style="color:var(--muted);">–</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📋 Standard Operating Procedure</div>
+        <div id="sop-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🤖 Granite Tactical Briefing</div>
+        <div class="granite-label">Granite LLM · Tactical Guidance</div>
+        <div class="granite-box" id="tactical-briefing">No briefing yet.</div>
+      </div>
+    </div>
+
+    <!-- ── COMPENSATION ── -->
+    <div id="tab-compensation" class="tab-panel">
+      <h2 style="margin-bottom:16px;font-size:20px;">💰 Livestock Loss Compensation</h2>
+      <div class="card">
+        <div class="card-title">Submit New Claim</div>
+        <form id="claim-form" onsubmit="submitClaim(event)">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Claimant Name</label>
+              <input type="text" id="f-name" value="Rambhai Parmar" required>
+            </div>
+            <div class="form-group">
+              <label>Village</label>
+              <select id="f-village">
+                <option value="V001">Sasan Gir</option>
+                <option value="V002">Dhari</option>
+                <option value="V003">Talala</option>
+                <option value="V004">Una</option>
+                <option value="V005">Visavadar</option>
+                <option value="V006">Mendarda</option>
+                <option value="V007">Sutrapada</option>
+                <option value="V008">Kodinar</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Incident Date</label>
+              <input type="date" id="f-date" required>
+            </div>
+            <div class="form-group">
+              <label>Attacking Species</label>
+              <select id="f-species">
+                <option>Asiatic Lion</option>
+                <option>Indian Leopard</option>
+                <option>Sloth Bear</option>
+                <option>Striped Hyena</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin:14px 0 6px;font-size:12px;color:var(--muted);">Livestock Losses:</div>
+          <div id="losses-container">
+            <div class="loss-row">
+              <select class="animal-type"><option value="cow">Cow</option><option value="buffalo">Buffalo</option><option value="goat">Goat</option><option value="sheep">Sheep</option><option value="bull">Bull</option><option value="horse">Horse</option><option value="camel">Camel</option><option value="poultry">Poultry</option></select>
+              <input type="number" class="animal-count" value="1" min="1" max="50" style="max-width:80px;">
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="addLossRow()" style="margin-bottom:14px;background:var(--surface2);color:var(--text);border:1px solid var(--border);">+ Add Animal</button>
+          <div class="form-grid">
+            <div class="form-group">
+              <label><input type="checkbox" id="f-vet" checked> Have Veterinary Certificate</label>
+            </div>
+            <div class="form-group">
+              <label><input type="checkbox" id="f-fir" checked> Have FIR / Complaint Copy</label>
+            </div>
+            <div class="form-group">
+              <label><input type="checkbox" id="f-witness" checked> Have Witness Statement</label>
+            </div>
+          </div>
+          <div style="margin-top:16px;">
+            <button type="submit" class="btn btn-primary">Submit Claim to AI Agent</button>
+          </div>
+        </form>
+        <div id="claim-result">
+          <div style="font-weight:600;margin-bottom:12px;font-size:15px;">Claim Assessment Result</div>
+          <div id="claim-result-body"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Recent Claims (Pipeline Run)</div>
+        <div id="recent-claims"></div>
+      </div>
+    </div>
+
+    <!-- ── SIMULATE ── -->
+    <div id="tab-simulate" class="tab-panel">
+      <h2 style="margin-bottom:16px;font-size:20px;">🎯 Simulate Wildlife Sighting</h2>
+      <div class="card">
+        <div class="card-title">Custom Sighting Input</div>
+        <div class="sighting-form">
+          <div class="form-group">
+            <label>Species</label>
+            <select id="s-species"><option>Asiatic Lion</option><option>Indian Leopard</option><option>Sloth Bear</option></select>
+          </div>
+          <div class="form-group">
+            <label>Latitude</label>
+            <input type="number" id="s-lat" value="21.1500" step="0.001">
+          </div>
+          <div class="form-group">
+            <label>Longitude</label>
+            <input type="number" id="s-lon" value="70.8200" step="0.001">
+          </div>
+          <div class="form-group">
+            <label>Speed (km/h)</label>
+            <input type="number" id="s-speed" value="4.5" step="0.5" min="0.5" max="20">
+          </div>
+          <div class="form-group">
+            <label>Direction</label>
+            <select id="s-dir"><option>North</option><option>NE</option><option>East</option><option>SE</option><option>South</option><option>SW</option><option>West</option><option>NW</option></select>
+          </div>
+          <div class="form-group">
+            <label>Zone Risk</label>
+            <select id="s-zone"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="critical">Critical</option></select>
+          </div>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:12px;">
+          <button class="btn btn-accent" onclick="runSimulation()">▶ Run Simulation</button>
+          <button class="btn btn-primary" onclick="runPipeline()">▶ Random Simulation</button>
+        </div>
+      </div>
+      <div id="simulation-output" style="display:none;">
+        <div class="card">
+          <div class="card-title">🔴 Simulation Results</div>
+          <div id="sim-results"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ABOUT ── -->
+    <div id="tab-about" class="tab-panel">
+      <h2 style="margin-bottom:16px;font-size:20px;">ℹ️ About This System</h2>
+      <div class="card">
+        <div class="card-title">System Overview</div>
+        <p style="line-height:1.8;color:var(--muted);">
+          The <strong style="color:var(--text);">Gir Forest Human-Wildlife Conflict Mitigation System</strong> is an
+          Agentic AI platform built on <strong style="color:var(--accent);">IBM Granite LLM</strong> and
+          <strong style="color:var(--accent);">IBM Cloud</strong> to address recurring human-wildlife conflicts
+          involving Asiatic lions and leopards in and around the Gir Forest, Gujarat, India.
+        </p>
+        <div class="grid-2" style="margin-top:16px;">
+          <div>
+            <div style="font-weight:600;margin-bottom:10px;color:var(--text);">🤖 AI Agents</div>
+            <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+              <li style="color:var(--muted);">🐾 Wildlife Movement Prediction Agent</li>
+              <li style="color:var(--muted);">🔔 Village Alert & Early Warning Agent</li>
+              <li style="color:var(--muted);">🚨 Forest Department Response Coordination Agent</li>
+              <li style="color:var(--muted);">💰 Livestock Loss Compensation Assistant Agent</li>
+              <li style="color:var(--muted);">📊 Conflict Hotspot Dashboard Agent</li>
+            </ul>
+          </div>
+          <div>
+            <div style="font-weight:600;margin-bottom:10px;color:var(--text);">🛠️ Technology Stack</div>
+            <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+              <li style="color:var(--muted);">IBM Granite 13B Instruct v2 (LLM)</li>
+              <li style="color:var(--muted);">IBM Watsonx.ai Platform</li>
+              <li style="color:var(--muted);">IBM Cloud Infrastructure</li>
+              <li style="color:var(--muted);">Python Flask REST API</li>
+              <li style="color:var(--muted);">Haversine geospatial calculations</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">API Endpoints</div>
+        <table>
+          <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge badge-low">GET</span></td><td>/api/status</td><td>System health check</td></tr>
+            <tr><td><span class="badge badge-medium">POST</span></td><td>/api/run-pipeline</td><td>Execute full agentic pipeline</td></tr>
+            <tr><td><span class="badge badge-medium">POST</span></td><td>/api/predict</td><td>Wildlife movement prediction</td></tr>
+            <tr><td><span class="badge badge-medium">POST</span></td><td>/api/alert</td><td>Village alert dispatch</td></tr>
+            <tr><td><span class="badge badge-medium">POST</span></td><td>/api/respond</td><td>Response team coordination</td></tr>
+            <tr><td><span class="badge badge-medium">POST</span></td><td>/api/compensation</td><td>Submit compensation claim</td></tr>
+            <tr><td><span class="badge badge-low">GET</span></td><td>/api/dashboard</td><td>Dashboard summary data</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── CHAT ── -->
+    <div id="tab-chat" class="tab-panel">
+
+      <!-- toolbar -->
+      <div class="chat-toolbar">
+        <h2>💬 GirGuard AI Chat</h2>
+        <div class="toolbar-right">
+          <button class="btn btn-sm" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);" onclick="chatNewConv()">+ New Chat</button>
+          <button class="btn btn-sm btn-accent" onclick="chatSendQuick('Run the full wildlife detection pipeline now')">▶ Run Pipeline</button>
+        </div>
+      </div>
+
+      <!-- conversation pills -->
+      <div class="conv-list" id="conv-list"></div>
+
+      <!-- messages -->
+      <div class="chat-msgs-wrap" id="chat-msgs">
+        <div class="chat-welcome" id="chat-welcome">
+          <div class="cw-icon">🦁</div>
+          <h3>GirGuard AI Assistant</h3>
+          <p>Ask me about wildlife movement, village alerts, response deployment, compensation claims, or run the full pipeline.</p>
+          <div class="chat-starters">
+            <div class="cs-card" onclick="chatSendQuick('Run the full wildlife detection pipeline now')"><b>🔄 Run Full Pipeline</b><span>All 5 agents at once</span></div>
+            <div class="cs-card" onclick="chatSendQuick('Predict wildlife movement and show village risk scores')"><b>🐾 Wildlife Movement</b><span>Village risk scores & ETA</span></div>
+            <div class="cs-card" onclick="chatSendQuick('Show the conflict hotspot dashboard and trends')"><b>📊 Hotspot Dashboard</b><span>90-day trends & hotspots</span></div>
+            <div class="cs-card" onclick="chatSendQuick('Help me file a livestock loss compensation claim for a cow')"><b>💰 Compensation Claim</b><span>File & calculate instantly</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- chips -->
+      <div class="chat-chips">
+        <span class="chat-chip" onclick="chatSendQuick(this.textContent.trim())">🔄 Run pipeline</span>
+        <span class="chat-chip" onclick="chatSendQuick(this.textContent.trim())">🐾 Wildlife movement</span>
+        <span class="chat-chip" onclick="chatSendQuick(this.textContent.trim())">🔔 Village alerts</span>
+        <span class="chat-chip" onclick="chatSendQuick(this.textContent.trim())">🚨 Response teams</span>
+        <span class="chat-chip" onclick="chatSendQuick(this.textContent.trim())">💰 Compensation claim</span>
+        <span class="chat-chip" onclick="chatSendQuick(this.textContent.trim())">📊 Show hotspots</span>
+        <span class="chat-chip" onclick="chatSendQuick(this.textContent.trim())">📞 Helpline</span>
+      </div>
+
+      <!-- input -->
+      <div class="chat-input-row">
+        <textarea id="chat-ta" rows="1" placeholder="Ask about wildlife movement, alerts, compensation claims…"></textarea>
+        <button id="chat-send" onclick="chatDoSend()">&#9658;</button>
+      </div>
+      <div class="chat-hint">Powered by IBM Granite LLM · Connect main.py on localhost:5000 for live responses</div>
+
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────
+const API = 'http://localhost:5000/api';
+let pipelineData = null;
+
+// ── Clock ──────────────────────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-IN', {timeZone:'Asia/Kolkata', hour12:true});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Tab navigation ─────────────────────────────────────────────────────
+function showTab(name, el) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (el) el.classList.add('active');
+}
+
+// ── Loader ─────────────────────────────────────────────────────────────
+function showLoader(msg) {
+  document.getElementById('loader-msg').textContent = msg || 'Processing...';
+  document.getElementById('loader').classList.add('show');
+}
+function hideLoader() { document.getElementById('loader').classList.remove('show'); }
+
+// ── Severity helpers ───────────────────────────────────────────────────
+function severityBadge(s) {
+  const cls = {CRITICAL:'critical',HIGH:'high',MEDIUM:'medium',LOW:'low'}[s] || 'low';
+  return `<span class="badge badge-${cls}">${s}</span>`;
+}
+function riskColor(score) {
+  if (score >= 75) return 'var(--red)';
+  if (score >= 55) return 'var(--orange)';
+  if (score >= 35) return 'var(--yellow)';
+  return 'var(--green)';
+}
+
+// ── Run full pipeline ──────────────────────────────────────────────────
+async function runPipeline(sighting) {
+  showLoader('Running IBM Granite AI pipeline...');
+  try {
+    const res  = await fetch(API + '/run-pipeline', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(sighting || null)
+    });
+    const data = await res.json();
+    pipelineData = data;
+    populateAll(data);
+  } catch(e) {
+    alert('API error: ' + e.message + '\n\nMake sure main.py is running on port 5000.');
+  } finally { hideLoader(); }
+}
+
+// ── Run simulation ─────────────────────────────────────────────────────
+async function runSimulation() {
+  const sighting = {
+    species:    document.getElementById('s-species').value,
+    lat:        parseFloat(document.getElementById('s-lat').value),
+    lon:        parseFloat(document.getElementById('s-lon').value),
+    speed_kmh:  parseFloat(document.getElementById('s-speed').value),
+    direction:  document.getElementById('s-dir').value,
+    zone_risk:  document.getElementById('s-zone').value,
+    time:       new Date().toTimeString().slice(0,5),
+  };
+  showLoader('Simulating sighting...');
+  try {
+    const res  = await fetch(API + '/run-pipeline', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(sighting)
+    });
+    const data = await res.json();
+    pipelineData = data;
+    populateAll(data);
+    populateSimResults(data);
+    document.getElementById('simulation-output').style.display = 'block';
+  } catch(e) {
+    alert('API error: ' + e.message);
+  } finally { hideLoader(); }
+}
+
+// ── Populate all panels ────────────────────────────────────────────────
+function populateAll(data) {
+  const dash = data.dashboard || {};
+  const mv   = data.movement_prediction || {};
+  const al   = data.village_alerts || {};
+  const resp = data.response_coordination || {};
+  const comp = data.compensation || [];
+
+  populateDashboard(dash, al, resp, comp);
+  populateIncident(dash);
+  populateMovement(mv);
+  populateAlerts(al);
+  populateResponse(resp);
+  populateCompensation(comp);
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────
+function populateDashboard(dash, al, resp, comp) {
+  const t = dash.trends_90d || {};
+  document.getElementById('kpi-incidents').textContent = dash.total_incidents_90d || '–';
+  document.getElementById('kpi-alerts').textContent    = al.alerts_issued || '–';
+  document.getElementById('kpi-teams').textContent     = (resp.teams_deployed || []).length || '–';
+  document.getElementById('kpi-claims').textContent    = (dash.compensation || {}).pending ?? (comp.length || '–');
+
+  // Hotspot table
+  const hs = dash.hotspots || [];
+  document.getElementById('hotspot-table').innerHTML = hs.slice(0,6).map(h => `
+    <tr>
+      <td>${h.village}</td>
+      <td>${h.incident_count}</td>
+      <td>
+        <div class="risk-bar-wrap">
+          <div class="risk-bar"><div class="risk-bar-fill" style="width:${h.risk_index}%;background:${riskColor(h.risk_index)};height:100%;"></div></div>
+          <span class="risk-val">${h.risk_index}</span>
+        </div>
+      </td>
+      <td>${severityBadge(h.hotspot_level)}</td>
+    </tr>`).join('');
+
+  // Species chart
+  const bs = t.by_species || {};
+  const maxV = Math.max(...Object.values(bs), 1);
+  const colors = ['var(--accent)','var(--orange)','var(--purple)','var(--green)'];
+  document.getElementById('species-chart').innerHTML = Object.entries(bs).map(([sp, cnt], i) => `
+    <div class="bar-col">
+      <div class="bar-val">${cnt}</div>
+      <div class="bar" style="height:${Math.round(cnt/maxV*90)}px;background:${colors[i%colors.length]};"></div>
+      <div class="bar-lbl">${sp.split(' ')[1] || sp}</div>
+    </div>`).join('');
+
+  document.getElementById('trend-stats').innerHTML =
+    `Night incidents: <strong style="color:var(--text)">${t.night_ratio||0}%</strong> &nbsp;|&nbsp; ` +
+    `Resolution rate: <strong style="color:var(--green)">${t.resolution_rate||0}%</strong> &nbsp;|&nbsp; ` +
+    `Last 30d: <strong style="color:var(--text)">${t.count_30d||0}</strong>`;
+
+  document.getElementById('exec-summary').textContent = dash.executive_summary || '–';
+
+  // Map
+  drawMap(hs);
+}
+
+function drawMap(hotspots) {
+  const svg   = document.getElementById('map-svg');
+  const W = 900, H = 300;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  // Simple bounding-box normaliser
+  const lats = hotspots.map(h => h.lat), lons = hotspots.map(h => h.lon);
+  const minLat = Math.min(...lats)-0.2, maxLat = Math.max(...lats)+0.2;
+  const minLon = Math.min(...lons)-0.2, maxLon = Math.max(...lons)+0.2;
+  const toX = lon => Math.round(((lon-minLon)/(maxLon-minLon))*W*0.85 + W*0.05);
+  const toY = lat => Math.round((1-(lat-minLat)/(maxLat-minLat))*H*0.8 + H*0.1);
+
+  const cols = {CRITICAL:'#ef4444',HIGH:'#f97316',MEDIUM:'#f59e0b',LOW:'#10b981'};
+  svg.innerHTML = `
+    <rect width="${W}" height="${H}" fill="#0d1b3e" rx="8"/>
+    <text x="20" y="22" fill="#3b82f6" font-size="11" font-family="monospace">GIR FOREST REGION — HOTSPOT MAP</text>
+    ${hotspots.map(h => {
+      const x = toX(h.lon), y = toY(h.lat);
+      const r = 6 + h.risk_index / 12;
+      const c = cols[h.hotspot_level] || '#06b6d4';
+      return `
+        <circle cx="${x}" cy="${y}" r="${r+4}" fill="${c}" opacity="0.15"/>
+        <circle cx="${x}" cy="${y}" r="${r}" fill="${c}" opacity="0.8"/>
+        <text x="${x+r+3}" y="${y+4}" fill="#e2e8f0" font-size="9" font-family="sans-serif">${h.village}</text>`;
+    }).join('')}`;
+}
+
+// ── Incident ───────────────────────────────────────────────────────────
+function populateIncident(dash) {
+  const ai = dash.active_incident || {};
+  document.getElementById('active-incident-body').innerHTML = `
+    <div class="grid-2">
+      <div>
+        <table>
+          <tr><td style="color:var(--muted);padding:6px 12px">Species</td><td>${ai.species||'–'}</td></tr>
+          <tr><td style="color:var(--muted);padding:6px 12px">Severity</td><td>${severityBadge(ai.severity||'–')}</td></tr>
+          <tr><td style="color:var(--muted);padding:6px 12px">Target Village</td><td><strong>${ai.top_risk_village||'–'}</strong></td></tr>
+          <tr><td style="color:var(--muted);padding:6px 12px">Location</td><td>${ai.location?`${ai.location.lat.toFixed(4)}N, ${ai.location.lon.toFixed(4)}E`:'–'}</td></tr>
+          <tr><td style="color:var(--muted);padding:6px 12px">Alerts Sent</td><td>${ai.alerts_sent||0} villages</td></tr>
+          <tr><td style="color:var(--muted);padding:6px 12px">Teams Deployed</td><td>${ai.teams_deployed||0}</td></tr>
+          <tr><td style="color:var(--muted);padding:6px 12px">Deployment Order</td><td><code style="color:var(--accent)">${ai.deployment_order||'–'}</code></td></tr>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ── Movement ───────────────────────────────────────────────────────────
+function populateMovement(mv) {
+  const s = mv.sighting || {};
+  document.getElementById('sighting-info').innerHTML = `
+    <div class="grid-3">
+      <div><strong>Species</strong><br><span style="color:var(--muted)">${s.species||'–'}</span></div>
+      <div><strong>Location</strong><br><span style="color:var(--muted)">${s.lat?`${s.lat.toFixed(4)}N, ${s.lon.toFixed(4)}E`:'–'}</span></div>
+      <div><strong>Time</strong><br><span style="color:var(--muted)">${s.time||'–'}</span></div>
+      <div><strong>Speed</strong><br><span style="color:var(--muted)">${s.speed_kmh||'–'} km/h → ${s.direction||'–'}</span></div>
+      <div><strong>Zone</strong><br><span style="color:var(--muted)">${s.zone||'–'}</span></div>
+      <div><strong>Zone Risk</strong><br><span style="color:var(--muted)">${s.zone_risk||'–'}</span></div>
+    </div>`;
+  const preds = mv.predictions || [];
+  document.getElementById('predictions-table').innerHTML = preds.map(p => `
+    <tr>
+      <td>${p.village_name}</td>
+      <td>${p.distance_km?.toFixed(1)||'–'} km</td>
+      <td>
+        <div class="risk-bar-wrap">
+          <div class="risk-bar"><div class="risk-bar-fill" style="width:${p.risk_score}%;background:${riskColor(p.risk_score)};height:100%;"></div></div>
+          <span class="risk-val">${p.risk_score?.toFixed(0)||'–'}</span>
+        </div>
+      </td>
+      <td>${p.tta_label||'–'}</td>
+      <td>${severityBadge(p.severity||'LOW')}</td>
+    </tr>`).join('');
+  document.getElementById('movement-advisory').textContent = mv.advisory || '–';
+}
+
+// ── Alerts ─────────────────────────────────────────────────────────────
+function populateAlerts(al) {
+  document.getElementById('alert-count-badge').textContent = al.alerts_issued || 0;
+  const list = al.villages_alerted || [];
+  document.getElementById('alerts-list').innerHTML = list.map(a => `
+    <div class="alert-item">
+      <div class="a-head">
+        <span class="a-village">${a.village}</span>
+        ${severityBadge(a.severity)}
+      </div>
+      <div class="a-meta">📍 ${a.distance_km?.toFixed(1)||'?'} km away · ETA: ${a.tta||'?'} · Risk: ${a.risk_score?.toFixed(0)||'?'}/100</div>
+      <div class="a-advisory">${a.advisory||'–'}</div>
+      <div class="channels">${(a.dispatches||[]).map(d => `<span class="channel-tag">${d.channel}</span>`).join('')}</div>
+    </div>`).join('');
+}
+
+// ── Response ───────────────────────────────────────────────────────────
+function populateResponse(resp) {
+  const inc = resp.incident || {};
+  document.getElementById('deployment-info').innerHTML = `
+    <div class="grid-3">
+      <div><strong>Order ID</strong><br><code style="color:var(--accent)">${resp.deployment_order||'–'}</code></div>
+      <div><strong>Species</strong><br><span style="color:var(--muted)">${inc.species||'–'}</span></div>
+      <div><strong>Severity</strong><br>${severityBadge(inc.severity||'–')}</div>
+      <div><strong>Target Village</strong><br><span style="color:var(--muted)">${inc.target_village||'–'}</span></div>
+      <div><strong>Deploy Point</strong><br><span style="color:var(--muted)">${inc.deploy_lat?`${inc.deploy_lat.toFixed(4)}N, ${inc.deploy_lon.toFixed(4)}E`:'–'}</span></div>
+    </div>`;
+  document.getElementById('teams-list').innerHTML = (resp.teams_deployed||[]).map(t => `
+    <div class="team-card" style="margin-bottom:8px;">
+      <div class="t-name"><span class="status-dot" style="background:var(--red);"></span>${t.name}</div>
+      <div class="t-info">
+        Members: ${t.members}<br>
+        Contact: ${t.contact}<br>
+        ETA: <strong style="color:var(--accent)">${t.eta_min||'?'} min</strong><br>
+        Status: <strong style="color:var(--orange)">${t.status||'DISPATCHED'}</strong>
+      </div>
+    </div>`).join('');
+  document.getElementById('equipment-list').innerHTML = (resp.equipment_needed||[]).map(e =>
+    `<div style="padding:6px 0;border-bottom:1px solid rgba(30,58,95,.4);">🔧 ${e}</div>`).join('');
+  document.getElementById('sop-list').innerHTML = (resp.sop_steps||[]).map((s,i) => `
+    <div class="sop-item">
+      <div class="sop-num">${i+1}</div>
+      <div>${s}</div>
+    </div>`).join('');
+  document.getElementById('tactical-briefing').textContent = resp.tactical_briefing || '–';
+}
+
+// ── Compensation ───────────────────────────────────────────────────────
+function populateCompensation(comp) {
+  document.getElementById('recent-claims').innerHTML = (Array.isArray(comp)?comp:[]).map(c => `
+    <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:10px;background:var(--surface2);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong>${c.claimant} — ${c.village}</strong>
+        <span class="badge ${c.status==='APPROVED_FOR_PROCESSING'?'badge-low':'badge-medium'}">${c.status}</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">
+        Claim ID: <code style="color:var(--accent)">${c.claim_id}</code> &nbsp;|&nbsp;
+        Species: ${c.attacking_species} &nbsp;|&nbsp;
+        Total: <strong style="color:var(--green)">₹${(c.total_compensation_inr||0).toLocaleString('en-IN')}</strong>
+      </div>
+      ${c.documents_missing?.length ? `<div style="font-size:11px;color:var(--red);margin-top:6px;">⚠ Missing: ${c.documents_missing.slice(0,2).join(', ')}</div>` : ''}
+      <div style="font-size:12px;color:var(--text);margin-top:8px;border-left:3px solid var(--accent);padding-left:8px;">${c.guidance||'–'}</div>
+    </div>`).join('') || '<div style="color:var(--muted);">No claims in this run.</div>';
+}
+
+// ── Claim form submission ──────────────────────────────────────────────
+async function submitClaim(e) {
+  e.preventDefault();
+  const losses = Array.from(document.querySelectorAll('.loss-row')).map(row => ({
+    animal: row.querySelector('.animal-type').value,
+    count:  parseInt(row.querySelector('.animal-count').value) || 1,
+  }));
+  const claim = {
+    claimant_name: document.getElementById('f-name').value,
+    village_id:    document.getElementById('f-village').value,
+    incident_date: document.getElementById('f-date').value,
+    species:       document.getElementById('f-species').value,
+    losses,
+    has_vet_cert:  document.getElementById('f-vet').checked,
+    has_fir:       document.getElementById('f-fir').checked,
+    witness:       document.getElementById('f-witness').checked,
+  };
+  showLoader('Processing compensation claim with Granite AI...');
+  try {
+    const res  = await fetch(API + '/compensation', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(claim)
+    });
+    const r = await res.json();
+    const el = document.getElementById('claim-result');
+    el.style.display = 'block';
+    document.getElementById('claim-result-body').innerHTML = `
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div><strong>Claim ID:</strong> <code style="color:var(--accent)">${r.claim_id}</code></div>
+        <div><strong>Status:</strong> <span class="badge ${r.status==='APPROVED_FOR_PROCESSING'?'badge-low':'badge-medium'}">${r.status}</span></div>
+        <div><strong>Eligible:</strong> <span style="color:${r.eligibility?'var(--green)':'var(--red)'}">${r.eligibility?'Yes':'No'}</span></div>
+        <div><strong>Total:</strong> <strong style="color:var(--green)">₹${(r.total_compensation_inr||0).toLocaleString('en-IN')}</strong></div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <strong>Breakdown:</strong>
+        <table style="margin-top:6px;"><thead><tr><th>Animal</th><th>Count</th><th>Rate</th><th>Amount</th></tr></thead>
+        <tbody>${(r.compensation_breakdown||[]).map(b=>`<tr><td>${b.animal}</td><td>${b.count}</td><td>₹${(b.rate_inr||0).toLocaleString('en-IN')}</td><td>₹${(b.amount||0).toLocaleString('en-IN')}</td></tr>`).join('')}</tbody></table>
+      </div>
+      <div class="granite-label">Granite AI Guidance</div>
+      <div class="granite-box">${r.guidance||'–'}</div>`;
+  } catch(err) {
+    alert('Error: ' + err.message);
+  } finally { hideLoader(); }
+}
+
+// ── Add loss row ───────────────────────────────────────────────────────
+function addLossRow() {
+  const div = document.createElement('div');
+  div.className = 'loss-row';
+  div.innerHTML = `
+    <select class="animal-type"><option value="cow">Cow</option><option value="buffalo">Buffalo</option><option value="goat">Goat</option><option value="sheep">Sheep</option><option value="bull">Bull</option><option value="horse">Horse</option><option value="camel">Camel</option><option value="poultry">Poultry</option></select>
+    <input type="number" class="animal-count" value="1" min="1" max="50" style="max-width:80px;">
+    <button type="button" onclick="this.parentElement.remove()" class="btn btn-sm btn-danger">✕</button>`;
+  document.getElementById('losses-container').appendChild(div);
+}
+
+// ── Simulation results ─────────────────────────────────────────────────
+function populateSimResults(data) {
+  const mv = data.movement_prediction || {};
+  const al = data.village_alerts || {};
+  document.getElementById('sim-results').innerHTML = `
+    <div class="grid-2">
+      <div>
+        <strong>Species:</strong> ${(mv.sighting||{}).species||'–'}<br>
+        <strong>Top Risk Village:</strong> ${mv.top_risk_village||'–'}<br>
+        <strong>Alerts Issued:</strong> ${al.alerts_issued||0} villages
+      </div>
+      <div>
+        <strong>Prediction:</strong><br>
+        <div class="granite-box" style="margin-top:6px;">${mv.advisory||'–'}</div>
+      </div>
+    </div>`;
+}
+
+// ── Default date ───────────────────────────────────────────────────────
+document.getElementById('f-date').value = new Date().toISOString().slice(0,10);
+
+// ════════════════════════════════════════════════════════════════════════
+//  EMBEDDED CHAT ENGINE
+// ════════════════════════════════════════════════════════════════════════
+
+// ── Conversation state ─────────────────────────────────────────────────
+let chatConvs   = [{ id: 'c1', name: 'Chat 1', msgs: [] }];
+let chatCurrent = 'c1';
+let chatPipeData = null;
+
+const CHAT_RATES = {cow:25000,buffalo:35000,bull:30000,goat:5000,sheep:4500,camel:50000,horse:40000,donkey:15000,pig:8000,poultry:1000};
+
+// ── Helpers ────────────────────────────────────────────────────────────
+function cEsc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function cTs(){   return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true}); }
+function cRCol(v){ return v>=75?'var(--red)':v>=55?'var(--orange)':v>=35?'var(--yellow)':'var(--green)'; }
+function cSCls(s){ return {CRITICAL:'badge-critical',HIGH:'badge-high',MEDIUM:'badge-medium',LOW:'badge-low'}[(s||'').toUpperCase()]||'badge-low'; }
+function cBadge(s){ return `<span class="badge ${cSCls(s)}">${cEsc(s)}</span>`; }
+function chatScroll(){ const m=document.getElementById('chat-msgs'); if(m) setTimeout(()=>{ m.scrollTop=m.scrollHeight; },30); }
+function chatHideWelcome(){ const w=document.getElementById('chat-welcome'); if(w) w.remove(); }
+function chatSleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+// ── Conversation management ────────────────────────────────────────────
+function chatRenderConvList(){
+  const el = document.getElementById('conv-list');
+  if(!el) return;
+  el.innerHTML = chatConvs.map(c => `
+    <div class="conv-pill ${c.id===chatCurrent?'active-conv':''}" onclick="chatSwitchConv('${c.id}')">
+      <div class="conv-dot"></div>
+      <span>${cEsc(c.name)}</span>
+      ${chatConvs.length > 1 ? `<span class="del-conv" onclick="event.stopPropagation();chatDeleteConv('${c.id}')">✕</span>` : ''}
+    </div>`).join('') +
+    `<div class="new-conv-btn" onclick="chatNewConv()">+ New Chat</div>`;
+}
+
+function chatNewConv(){
+  const id = 'c' + Date.now();
+  const num = chatConvs.length + 1;
+  chatConvs.push({ id, name: 'Chat ' + num, msgs: [] });
+  chatSwitchConv(id);
+}
+
+function chatDeleteConv(id){
+  chatConvs = chatConvs.filter(c => c.id !== id);
+  if(chatConvs.length === 0) chatConvs.push({ id:'c1', name:'Chat 1', msgs:[] });
+  if(chatCurrent === id) chatSwitchConv(chatConvs[chatConvs.length-1].id);
+  else chatRenderConvList();
+}
+
+function chatSwitchConv(id){
+  chatCurrent = id;
+  chatRenderConvList();
+  chatRenderMessages();
+}
+
+function chatCurrentConv(){ return chatConvs.find(c=>c.id===chatCurrent) || chatConvs[0]; }
+
+// ── Render saved messages for a conversation ───────────────────────────
+function chatRenderMessages(){
+  const el = document.getElementById('chat-msgs');
+  if(!el) return;
+  const conv = chatCurrentConv();
+  if(conv.msgs.length === 0){
+    el.innerHTML = `
+      <div class="chat-welcome" id="chat-welcome">
+        <div class="cw-icon">🦁</div>
+        <h3>GirGuard AI Assistant</h3>
+        <p>Ask me about wildlife movement, village alerts, response deployment, compensation claims, or run the full pipeline.</p>
+        <div class="chat-starters">
+          <div class="cs-card" onclick="chatSendQuick('Run the full wildlife detection pipeline now')"><b>🔄 Run Full Pipeline</b><span>All 5 agents at once</span></div>
+          <div class="cs-card" onclick="chatSendQuick('Predict wildlife movement and show village risk scores')"><b>🐾 Wildlife Movement</b><span>Village risk scores & ETA</span></div>
+          <div class="cs-card" onclick="chatSendQuick('Show the conflict hotspot dashboard and trends')"><b>📊 Hotspot Dashboard</b><span>90-day trends & hotspots</span></div>
+          <div class="cs-card" onclick="chatSendQuick('Help me file a livestock loss compensation claim for a cow')"><b>💰 Compensation Claim</b><span>File & calculate instantly</span></div>
+        </div>
+      </div>`;
+    return;
+  }
+  el.innerHTML = conv.msgs.map(m => m.role === 'user'
+    ? `<div class="cmsg-row user"><div class="cmsg-av usr">👤</div><div class="cmsg-bbl usr">${cEsc(m.text)}</div></div><div class="cmsg-ts user">${m.ts}</div>`
+    : `<div class="cmsg-row"><div class="cmsg-av ai">🤖</div><div class="cmsg-bbl ai">${m.html}</div></div><div class="cmsg-ts">${m.ts}</div>`
+  ).join('');
+  chatScroll();
+}
+
+// ── Append helpers ─────────────────────────────────────────────────────
+function chatAddUser(text){
+  chatHideWelcome();
+  const ts = cTs();
+  chatCurrentConv().msgs.push({ role:'user', text, ts });
+  document.getElementById('chat-msgs').insertAdjacentHTML('beforeend',
+    `<div class="cmsg-row user"><div class="cmsg-av usr">👤</div><div class="cmsg-bbl usr">${cEsc(text)}</div></div><div class="cmsg-ts user">${ts}</div>`);
+  chatScroll();
+}
+
+function chatAddTyping(){
+  const id = 'cty-'+Date.now();
+  document.getElementById('chat-msgs').insertAdjacentHTML('beforeend',
+    `<div class="cmsg-row" id="${id}"><div class="cmsg-av ai">🤖</div><div class="cmsg-bbl ai"><div class="chat-typing-dots"><span></span><span></span><span></span></div></div></div>`);
+  chatScroll(); return id;
+}
+function chatRmTyping(id){ const el=document.getElementById(id); if(el) el.remove(); }
+
+function chatAddAI(html){
+  const ts = cTs();
+  chatCurrentConv().msgs.push({ role:'ai', html, ts });
+  document.getElementById('chat-msgs').insertAdjacentHTML('beforeend',
+    `<div class="cmsg-row"><div class="cmsg-av ai">🤖</div><div class="cmsg-bbl ai">${html}</div></div><div class="cmsg-ts">${ts}</div>`);
+  chatScroll();
+}
+
+// ── Send ───────────────────────────────────────────────────────────────
+function chatDoSend(){
+  const ta = document.getElementById('chat-ta');
+  const text = ta.value.trim(); if(!text) return;
+  ta.value=''; ta.style.height='auto';
+  document.getElementById('chat-send').disabled = true;
+  chatRoute(text).finally(()=>{ document.getElementById('chat-send').disabled=false; });
+}
+
+function chatSendQuick(text){
+  // switch to chat tab first
+  showTab('chat', document.querySelector('[data-tab="chat"]'));
+  document.getElementById('chat-ta').value = text;
+  chatDoSend();
+}
+
+// ── Intent router ──────────────────────────────────────────────────────
+async function chatRoute(text){
+  chatAddUser(text);
+  await chatSleep(450);
+  const lo = text.toLowerCase();
+  const tid = chatAddTyping();
+  try{
+    if(/pipeline|run all|full run|start system|run pipeline/i.test(lo)){
+      chatRmTyping(tid); await chatDoPipeline();
+    } else if(/movement|predict|risk score|wildlife.*move|sighting|lion.*near|leopard.*near/i.test(lo)){
+      chatRmTyping(tid); await chatDoMovement();
+    } else if(/alert|warn|villager|village.*safe|notify|sms/i.test(lo)){
+      chatRmTyping(tid); await chatDoAlerts();
+    } else if(/response|deploy|team|ranger|dispatch|sop|protocol|tactical/i.test(lo)){
+      chatRmTyping(tid); await chatDoResponse();
+    } else if(/compens|claim|livestock|cattle|buffalo|cow|goat|kill|reimburse|payment/i.test(lo)){
+      chatRmTyping(tid); await chatDoComp(text);
+    } else if(/dashboard|hotspot|trend|statistic|90.day|history|overview/i.test(lo)){
+      chatRmTyping(tid); await chatDoDash();
+    } else if(/helpline|contact|phone|call|emergency/i.test(lo)){
+      chatRmTyping(tid); chatAddAI(chatHelplineCard());
+    } else if(/about|what.*you|help|what can/i.test(lo)){
+      chatRmTyping(tid); chatAddAI(chatAboutCard());
+    } else {
+      chatRmTyping(tid); chatAddAI(chatFallback());
+    }
+  } catch(e){
+    chatRmTyping(tid);
+    chatAddAI(`<span style="color:var(--red)">Error: ${cEsc(e.message)}</span><br><span style="font-size:11px;color:var(--muted)">Start main.py on port 5000 for live responses.</span>`);
+  }
+}
+
+// ── Intent handlers ────────────────────────────────────────────────────
+async function chatDoPipeline(){
+  chatAddAI(`<div class="cb-lbl">System</div>Invoking all 5 IBM Granite agents…`);
+  const tid = chatAddTyping();
+  try{
+    const r = await chatApiFetch('/run-pipeline','POST',null);
+    chatPipeData = r; chatRmTyping(tid);
+    chatAddAI(chatPipeCard(r));
+    // also update main dashboard panels if data is available
+    if(typeof populateAll === 'function') populateAll(r);
+  } catch { chatRmTyping(tid); chatAddAI(chatOfflinePipe()); }
+}
+
+async function chatDoMovement(){
+  const tid = chatAddTyping();
+  try{
+    const r = await chatApiFetch('/predict','POST',null);
+    chatRmTyping(tid); chatAddAI(chatMovCard(r));
+    if(typeof populateMovement === 'function') populateMovement(r);
+  } catch { chatRmTyping(tid); chatAddAI(chatOfflineMov()); }
+}
+
+async function chatDoAlerts(){
+  if(!chatPipeData){ const tid=chatAddTyping(); try{ chatPipeData=await chatApiFetch('/run-pipeline','POST',null); chatRmTyping(tid); }catch{ chatRmTyping(tid); } }
+  chatAddAI(chatPipeData?.village_alerts ? chatAlertCard(chatPipeData.village_alerts) : chatOfflineAlerts());
+}
+
+async function chatDoResponse(){
+  if(!chatPipeData){ const tid=chatAddTyping(); try{ chatPipeData=await chatApiFetch('/run-pipeline','POST',null); chatRmTyping(tid); }catch{ chatRmTyping(tid); } }
+  chatAddAI(chatPipeData?.response_coordination ? chatRespCard(chatPipeData.response_coordination) : chatOfflineResp());
+}
+
+async function chatDoComp(text){
+  const animals = Object.keys(CHAT_RATES).filter(a => text.toLowerCase().includes(a));
+  if(animals.length){ chatAddAI(chatCompQuick(animals)); return; }
+  try{
+    const claim={claimant_name:'Farmer (Demo)',village_id:'V001',incident_date:new Date().toISOString().slice(0,10),species:'Asiatic Lion',losses:[{animal:'cow',count:1}],has_vet_cert:true,has_fir:true,witness:true};
+    const r=await chatApiFetch('/compensation','POST',claim);
+    chatAddAI(chatCompCard(r));
+  } catch { chatAddAI(chatOfflineComp()); }
+}
+
+async function chatDoDash(){
+  try{
+    const r=await chatApiFetch('/dashboard','GET',null);
+    chatAddAI(chatDashCard(r));
+  } catch { chatAddAI(chatPipeData?.dashboard ? chatDashCard(chatPipeData.dashboard) : chatOfflineDash()); }
+}
+
+// ── API helper ─────────────────────────────────────────────────────────
+async function chatApiFetch(path, method, body){
+  const opts={method, headers:{'Content-Type':'application/json'}};
+  if(body!==null) opts.body=JSON.stringify(body);
+  const r=await fetch(API+path, {...opts, signal:AbortSignal.timeout(15000)});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+
+// ── Card builders ──────────────────────────────────────────────────────
+function chatPipeCard(d){
+  const mv=d.movement_prediction||{}, al=d.village_alerts||{}, rsp=d.response_coordination||{};
+  const comp=Array.isArray(d.compensation)?d.compensation:[];
+  const s=mv.sighting||{}, top=(mv.predictions||[])[0]||{};
+  return `
+  <div class="cb-lbl">Pipeline Complete — 5 Agents Executed</div>
+  <div class="cb-grid">
+    <div class="cb-cell"><div class="cb-ck">Species</div><div class="cb-cv">${cEsc(s.species||'–')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Severity</div><div class="cb-cv">${cBadge(top.severity||'–')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Top Risk Village</div><div class="cb-cv">${cEsc(mv.top_risk_village||'–')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Alerts Sent</div><div class="cb-cv">${al.alerts_issued||0} villages</div></div>
+    <div class="cb-cell"><div class="cb-ck">Teams Deployed</div><div class="cb-cv">${(rsp.teams_deployed||[]).length}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Compensation</div><div class="cb-cv" style="color:var(--green)">₹${comp.reduce((a,c)=>a+(c.total_compensation_inr||0),0).toLocaleString('en-IN')}</div></div>
+  </div>
+  <hr class="cb-div">
+  <div class="cb-gbox">${cEsc(mv.advisory||'–')}</div>
+  <hr class="cb-div">
+  <div style="font-size:11px;color:var(--muted)">
+    Ask: <span style="color:var(--accent);cursor:pointer" onclick="chatSendQuick('Show village alerts')">alerts</span> ·
+    <span style="color:var(--accent);cursor:pointer" onclick="chatSendQuick('Show response teams')">response</span> ·
+    <span style="color:var(--accent);cursor:pointer" onclick="chatSendQuick('Show hotspot dashboard')">dashboard</span>
+  </div>`;
+}
+
+function chatMovCard(mv){
+  const s=mv.sighting||{}, preds=(mv.predictions||[]).slice(0,6);
+  return `
+  <div class="cb-lbl">Wildlife Movement Prediction Agent</div>
+  <div class="cb-grid">
+    <div class="cb-cell"><div class="cb-ck">Species</div><div class="cb-cv">${cEsc(s.species||'–')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Speed / Dir</div><div class="cb-cv">${s.speed_kmh||0} km/h ${cEsc(s.direction||'')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Time</div><div class="cb-cv">${cEsc(s.time||'–')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Zone Risk</div><div class="cb-cv">${cBadge((s.zone_risk||'low').toUpperCase())}</div></div>
+  </div>
+  <hr class="cb-div">
+  <div style="font-size:11px;font-weight:600;margin-bottom:6px">Village Risk Scores</div>
+  ${preds.map(p=>`
+    <div class="cb-rrow">
+      <div class="cb-rname">${cEsc(p.village_name||'')}</div>
+      <div class="cb-rbar"><div class="cb-rfill" style="width:${p.risk_score||0}%;background:${cRCol(p.risk_score||0)}"></div></div>
+      <div class="cb-rnum">${(p.risk_score||0).toFixed(0)}</div>
+      ${cBadge(p.severity||'LOW')}
+    </div>`).join('')}
+  <hr class="cb-div">
+  <div class="cb-gbox">${cEsc(mv.advisory||'–')}</div>`;
+}
+
+function chatAlertCard(al){
+  const list=(al.villages_alerted||[]).slice(0,6);
+  return `
+  <div class="cb-lbl">Village Alert Agent — ${al.alerts_issued||0} Dispatched</div>
+  ${list.map(a=>`
+    <div class="cb-apill">
+      <span style="font-weight:600">${cEsc(a.village||'')}</span>
+      <div class="cap-r"><span>${(a.distance_km||0).toFixed(1)} km</span><span>ETA: ${cEsc(a.tta||'?')}</span>${cBadge(a.severity)}</div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);padding:2px 10px 4px;border-left:2px solid var(--border);margin-left:8px">${cEsc((a.advisory||'').slice(0,100))}…</div>
+  `).join('')}
+  <hr class="cb-div">
+  <div style="font-size:11px;color:var(--muted)">Channels: SMS · GirAlert Push · PA System (HIGH/CRITICAL)</div>`;
+}
+
+function chatRespCard(r){
+  const inc=r.incident||{}, teams=r.teams_deployed||[], sop=r.sop_steps||[];
+  return `
+  <div class="cb-lbl">Response Coordination Agent</div>
+  <div class="cb-grid">
+    <div class="cb-cell"><div class="cb-ck">Order ID</div><div class="cb-cv" style="font-size:10px;color:var(--accent)">${cEsc(r.deployment_order||'–')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Severity</div><div class="cb-cv">${cBadge(inc.severity||'–')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Village</div><div class="cb-cv">${cEsc(inc.target_village||'–')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Teams</div><div class="cb-cv">${teams.length} deployed</div></div>
+  </div>
+  <hr class="cb-div">
+  ${teams.map(t=>`<div class="cb-apill"><span style="font-weight:600">${cEsc(t.name||'')}</span><div class="cap-r"><span>${t.members||0} members</span><span style="color:var(--orange)">ETA: ${t.eta_min||'?'} min</span></div></div>`).join('')}
+  <hr class="cb-div">
+  <div style="font-size:11px;font-weight:600;margin-bottom:4px">SOP</div>
+  ${sop.slice(0,4).map((s,i)=>`<div style="display:flex;gap:7px;padding:3px 0;font-size:11px"><span style="min-width:17px;height:17px;background:var(--accent);color:var(--bg);border-radius:50%;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">${i+1}</span><span>${cEsc(s)}</span></div>`).join('')}
+  <hr class="cb-div">
+  <div class="cb-gbox">${cEsc(r.tactical_briefing||'–')}</div>`;
+}
+
+function chatCompCard(d){
+  const bd=d.compensation_breakdown||[];
+  return `
+  <div class="cb-lbl">Compensation Assistant Agent</div>
+  <div class="cb-grid">
+    <div class="cb-cell"><div class="cb-ck">Claim ID</div><div class="cb-cv" style="font-size:10px;color:var(--accent)">${cEsc(d.claim_id||'–')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Status</div><div class="cb-cv"><span class="badge ${d.status==='APPROVED_FOR_PROCESSING'?'badge-low':'badge-medium'}">${cEsc((d.status||'').replace(/_/g,' '))}</span></div></div>
+    <div class="cb-cell"><div class="cb-ck">Eligible</div><div class="cb-cv" style="color:${d.eligibility?'var(--green)':'var(--red)'}">${d.eligibility?'Yes':'No'}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Total</div><div class="cb-cv" style="color:var(--green)">₹${(d.total_compensation_inr||0).toLocaleString('en-IN')}</div></div>
+  </div>
+  <hr class="cb-div">
+  ${bd.map(b=>`<div class="cb-crow"><span>${b.count}× ${cEsc(b.animal||'')}</span><span>₹${(b.amount||0).toLocaleString('en-IN')}</span></div>`).join('')}
+  <div class="cb-crow"><span>Total</span><span>₹${(d.total_compensation_inr||0).toLocaleString('en-IN')}</span></div>
+  <hr class="cb-div">
+  <div class="cb-gbox">${cEsc(d.guidance||'–')}</div>`;
+}
+
+function chatCompQuick(animals){
+  let total=0;
+  const rows=animals.map(a=>{ const r=CHAT_RATES[a]||0; total+=r; return `<div class="cb-crow"><span>1× ${a}</span><span>₹${r.toLocaleString('en-IN')}</span></div>`; });
+  return `
+  <div class="cb-lbl">Compensation Quick Estimate</div>
+  ${rows.join('')}
+  <div class="cb-crow"><span>Estimated Total</span><span>₹${total.toLocaleString('en-IN')}</span></div>
+  <hr class="cb-div">
+  <div style="font-size:11px;color:var(--muted);line-height:1.9">
+    Required documents: Vet Certificate · FIR copy · Livestock ownership proof · Bank passbook · Aadhar<br>
+    File within <strong style="color:var(--yellow)">15 days</strong>. Helpline: <strong style="color:var(--accent)">1800-233-0918</strong>
+  </div>`;
+}
+
+function chatDashCard(d){
+  const t=d.trends_90d||{}, hs=(d.hotspots||[]).slice(0,5), ai=d.active_incident||{};
+  return `
+  <div class="cb-lbl">Conflict Hotspot Dashboard</div>
+  <div class="cb-grid">
+    <div class="cb-cell"><div class="cb-ck">Incidents (90d)</div><div class="cb-cv">${d.total_incidents_90d||0}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Night Ratio</div><div class="cb-cv">${t.night_ratio||0}%</div></div>
+    <div class="cb-cell"><div class="cb-ck">Resolution Rate</div><div class="cb-cv" style="color:var(--green)">${t.resolution_rate||0}%</div></div>
+    <div class="cb-cell"><div class="cb-ck">Last 7 Days</div><div class="cb-cv">${t.count_7d||0}</div></div>
+  </div>
+  <hr class="cb-div">
+  <div style="font-size:11px;font-weight:600;margin-bottom:6px">Top Hotspots</div>
+  ${hs.map(h=>`
+    <div class="cb-rrow">
+      <div class="cb-rname">${cEsc(h.village||'')}</div>
+      <div class="cb-rbar"><div class="cb-rfill" style="width:${h.risk_index||0}%;background:${cRCol(h.risk_index||0)}"></div></div>
+      <div class="cb-rnum">${h.risk_index||0}</div>
+      ${cBadge(h.hotspot_level||'LOW')}
+    </div>`).join('')}
+  <hr class="cb-div">
+  <div class="cb-grid">
+    <div class="cb-cell"><div class="cb-ck">Active Species</div><div class="cb-cv">${cEsc(ai.species||'–')}</div></div>
+    <div class="cb-cell"><div class="cb-ck">Severity</div><div class="cb-cv">${cBadge(ai.severity||'–')}</div></div>
+  </div>
+  <hr class="cb-div">
+  <div class="cb-gbox">${cEsc(d.executive_summary||'–')}</div>`;
+}
+
+function chatHelplineCard(){
+  return `
+  <div class="cb-lbl">Emergency Contacts — Gir Forest</div>
+  <div class="cb-grid">
+    <div class="cb-cell"><div class="cb-ck">Forest Dept. Helpline</div><div class="cb-cv" style="color:var(--accent)">1800-233-0918</div></div>
+    <div class="cb-cell"><div class="cb-ck">Wildlife SOS Gujarat</div><div class="cb-cv" style="color:var(--accent)">1800-200-9743</div></div>
+    <div class="cb-cell"><div class="cb-ck">Sasan Range Team</div><div class="cb-cv" style="color:var(--accent)">+91-9876501001</div></div>
+    <div class="cb-cell"><div class="cb-ck">Rapid Response Unit</div><div class="cb-cv" style="color:var(--accent)">+91-9876501005</div></div>
+  </div>
+  <hr class="cb-div">
+  <div style="font-size:11px;color:var(--muted);line-height:1.9">In an emergency: Call helpline · Stay indoors · Do not corner the animal · Wait for forest team</div>`;
+}
+
+function chatAboutCard(){
+  return `
+  <div class="cb-lbl">About GirGuard AI</div>
+  <div style="font-size:12px;line-height:1.8;margin-bottom:10px">I am <strong>GirGuard AI</strong>, powered by <strong style="color:var(--accent)">IBM Granite LLM</strong>. I coordinate 5 AI agents for the Gir Forest.</div>
+  <div class="cb-grid">
+    <div class="cb-cell"><div class="cb-ck">🐾 Movement Agent</div><div class="cb-cv" style="font-size:11px;font-weight:400">Predicts lion/leopard movement</div></div>
+    <div class="cb-cell"><div class="cb-ck">🔔 Alert Agent</div><div class="cb-cv" style="font-size:11px;font-weight:400">Issues SMS, PA & push alerts</div></div>
+    <div class="cb-cell"><div class="cb-ck">🚨 Response Agent</div><div class="cb-cv" style="font-size:11px;font-weight:400">Deploys teams with SOP guidance</div></div>
+    <div class="cb-cell"><div class="cb-ck">💰 Compensation Agent</div><div class="cb-cv" style="font-size:11px;font-weight:400">Processes livestock loss claims</div></div>
+  </div>
+  <hr class="cb-div">
+  <div style="font-size:11px;color:var(--muted)">Try: <span style="color:var(--accent);cursor:pointer" onclick="chatSendQuick('Run the full pipeline')">run pipeline</span> · <span style="color:var(--accent);cursor:pointer" onclick="chatSendQuick('Show hotspot dashboard')">hotspots</span> · <span style="color:var(--accent);cursor:pointer" onclick="chatSendQuick('Help me claim for a buffalo')">file a claim</span></div>`;
+}
+
+function chatFallback(){
+  const opts=[
+    {i:'🔄',t:'Run pipeline',a:'Run the full wildlife detection pipeline now'},
+    {i:'🐾',t:'Movement',a:'Predict wildlife movement toward villages'},
+    {i:'🔔',t:'Alerts',a:'Show all active village alerts'},
+    {i:'🚨',t:'Response',a:'Show response team deployment'},
+    {i:'💰',t:'Compensation',a:'Help me file a livestock compensation claim'},
+    {i:'📊',t:'Dashboard',a:'Show the conflict hotspot dashboard'},
+  ];
+  return `<div style="font-size:12px;margin-bottom:10px">I specialise in Gir Forest HWC. What would you like to do?</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+    ${opts.map(o=>`<div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;cursor:pointer;font-size:11px" onclick="chatSendQuick('${o.a}')">${o.i} <strong>${o.t}</strong></div>`).join('')}
+  </div>`;
+}
+
+// ── Offline fallbacks ──────────────────────────────────────────────────
+function chatOfflinePipe(){  return `<div class="cb-lbl">Offline Demo</div><div class="cb-grid"><div class="cb-cell"><div class="cb-ck">Species</div><div class="cb-cv">Asiatic Lion</div></div><div class="cb-cell"><div class="cb-ck">Severity</div><div class="cb-cv">${cBadge('HIGH')}</div></div><div class="cb-cell"><div class="cb-ck">Top Village</div><div class="cb-cv">Sasan Gir</div></div><div class="cb-cell"><div class="cb-ck">Alerts</div><div class="cb-cv">5 villages</div></div></div><hr class="cb-div"><div style="font-size:11px;color:var(--muted)">Start <code>python main.py</code> for live data.</div>`; }
+function chatOfflineMov(){   return `<div class="cb-lbl">Movement (Demo)</div><div class="cb-gbox">Wildlife movement probability toward settlement zones is ELEVATED. Recommend heightened monitoring during dusk/dawn hours.</div><div style="font-size:11px;color:var(--muted);margin-top:6px">Start main.py for live predictions.</div>`; }
+function chatOfflineAlerts(){ return `<div class="cb-lbl">Alerts (Demo)</div><div class="cb-apill"><span style="font-weight:600">Sasan Gir</span><div class="cap-r"><span>2.1 km</span>${cBadge('HIGH')}</div></div><div class="cb-apill"><span style="font-weight:600">Talala</span><div class="cap-r"><span>5.4 km</span>${cBadge('MEDIUM')}</div></div><div style="font-size:11px;color:var(--muted);margin-top:6px">Start main.py for live data.</div>`; }
+function chatOfflineResp(){  return `<div class="cb-lbl">Response (Demo)</div><div class="cb-apill"><span style="font-weight:600">Sasan Range Team</span><div class="cap-r"><span>8 members</span><span style="color:var(--orange)">ETA: 5 min</span></div></div><div style="font-size:11px;color:var(--muted);margin-top:6px">Start main.py for live data.</div>`; }
+function chatOfflineComp(){  return `<div class="cb-lbl">Compensation (Demo)</div><div class="cb-crow"><span>1× Cow</span><span>₹25,000</span></div><div class="cb-crow"><span>Total</span><span>₹25,000</span></div><div style="font-size:11px;color:var(--muted);margin-top:6px">Start main.py for live data.</div>`; }
+function chatOfflineDash(){  return `<div class="cb-lbl">Dashboard (Demo)</div><div class="cb-grid"><div class="cb-cell"><div class="cb-ck">Incidents 90d</div><div class="cb-cv">78</div></div><div class="cb-cell"><div class="cb-ck">Night Ratio</div><div class="cb-cv">51%</div></div><div class="cb-cell"><div class="cb-ck">Resolution</div><div class="cb-cv" style="color:var(--green)">82%</div></div><div class="cb-cell"><div class="cb-ck">Species</div><div class="cb-cv">Asiatic Lion</div></div></div><div style="font-size:11px;color:var(--muted);margin-top:6px">Start main.py for live data.</div>`; }
+
+// ── Textarea auto-resize ───────────────────────────────────────────────
+(function(){
+  const ta = document.getElementById('chat-ta');
+  if(!ta) return;
+  ta.addEventListener('input', () => { ta.style.height='auto'; ta.style.height=Math.min(ta.scrollHeight,110)+'px'; });
+  ta.addEventListener('keydown', e => { if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); chatDoSend(); } });
+})();
+
+// ── Init conv list ─────────────────────────────────────────────────────
+chatRenderConvList();
+
+// ── Auto-load dashboard on start ──────────────────────────────────────
+window.addEventListener('load', () => {
+  // Try to fetch existing dashboard; run pipeline if empty
+  fetch(API + '/dashboard')
+    .then(r => r.json())
+    .then(dash => {
+      if (dash && dash.hotspots) {
+        // populate what we can from dashboard alone
+        populateDashboard(dash, dash.active_incident || {}, {teams_deployed:[]}, []);
+      }
+    })
+    .catch(() => {});
+});
+</script>
+</body>
+</html>
